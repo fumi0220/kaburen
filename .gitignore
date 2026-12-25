@@ -1,0 +1,28 @@
+# ===== 秘密情報（絶対に公開しない） =====
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pfx
+*.pem
+*.key
+
+# ===== 設計書などの非公開の文書（手元だけに置く） =====
+/docs/
+
+# ===== .NET のビルドで自動的に作られるもの =====
+bin/
+obj/
+/publish/
+TestResults/
+*.user
+.vs/
+
+# ===== 中継サーバー（Node.js / Wrangler） =====
+node_modules/
+.wrangler/
+
+# ===== 個人用の設定・OSが作るファイル =====
+.claude/settings.local.json
+CLAUDE.local.md
+.DS_Store

@@ -1,0 +1,67 @@
+# main ブランチに Push したとき、テスト → ビルド → GitHub Pages への公開を自動で行う
+name: ビルドして公開
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # GitHub の画面から手動でも実行できるようにする
+
+# 権限は必要最小限にする（公開に必要な権限は deploy だけに付ける）
+permissions:
+  contents: read
+
+# 公開処理が重ならないようにする
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ソースコードを取得
+        uses: actions/checkout@v7
+
+      - name: .NET 10 を準備
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 単体テスト（失敗したら公開しない）
+        run: dotnet test Kaburen.sln --configuration Release
+
+      - name: 公開用にビルド
+        run: dotnet publish src/Kaburen.Web --configuration Release --output publish
+
+      - name: GitHub Pages 用に調整
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          cd publish/wwwroot
+          # 公開URLが /リポジトリ名/ になるため、基準の場所を書き換える
+          sed -i "s|<base href=\"/\" />|<base href=\"/${REPO_NAME}/\" />|" index.html
+          grep -q "<base href=\"/${REPO_NAME}/\" />" index.html
+          # 画面のURLを直接開いたときも、アプリが起動するようにする
+          cp index.html 404.html
+          # _framework フォルダが無視されないようにする
+          touch .nojekyll
+
+      - name: 公開するファイルをアップロード
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+          include-hidden-files: true # .nojekyll を含めるため
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: GitHub Pages に公開
+        id: deployment
+        uses: actions/deploy-pages@v5
