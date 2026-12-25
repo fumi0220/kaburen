@@ -15,9 +15,9 @@ public class CompaniesTests
     }
 
     [Fact]
-    public void 会社は20社以上で番号も名前も重ならない()
+    public void 会社は30社以上で番号も名前も重ならない()
     {
-        Assert.True(Companies.All.Count >= 20);
+        Assert.True(Companies.All.Count >= 30);
         Assert.Equal(Companies.All.Count, Companies.All.Select(c => c.Code).Distinct().Count());
         Assert.Equal(Companies.All.Count, Companies.All.Select(c => c.Name).Distinct().Count());
     }
