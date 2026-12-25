@@ -1,0 +1,10 @@
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.875rem 1.25rem; margin: 0; }
+.metrics dt { color: var(--text-sub); font-size: 0.875rem; line-height: 1.4; }
+.metrics dd { margin: 0; font-size: 1.125rem; font-weight: 700; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--line); text-align: right; }
+th { color: var(--text-sub); font-size: 0.875rem; font-weight: 500; }
+th:first-child, td:first-child { text-align: left; }
+.trades { margin: 0; padding: 0; list-style: none; }
+.trades li { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.5rem; padding-block: 0.5rem; border-top: 1px solid var(--line); }
+.trades li:first-child { border-top: 0; }

@@ -16,6 +16,20 @@ footer {
     border-top: 1px solid var(--line);
 }
 
+.notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding: 0.625rem 0.75rem 0.625rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.notice .btn { flex: none; }
+
 .starting {
     padding-top: 30vh;
     text-align: center;

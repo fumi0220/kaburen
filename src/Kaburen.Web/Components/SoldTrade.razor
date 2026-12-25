@@ -1,0 +1,31 @@
+@* 売った取引1件と、振り返りの入力欄 *@
+@inject AppState State
+
+<article>
+    <div class="row">
+        <b>@Companies.Get(Trade.Code).Name</b>
+        <b class="num @Show.Color(Trade.Profit)">@Show.Difference(Trade.Profit)（@Show.Percent(Trade.ProfitRate, 1)）</b>
+    </div>
+    <p class="note num">
+        @(Trade.OpenedOn is { } opened ? Show.Day(opened) : "")に買い、@(Show.Day(Trade.Date))に@(Trade.IsAutoStop ? "損切りの予約で" : "")売りました。@Trade.Shares.ToString("#,0")株、同じ期間のKABU指数は@(Show.Percent(Trade.IndexChange, 1))。
+    </p>
+    <p>買った理由：@(Trade.BuyReasons.Count == 0 ? "なし" : string.Join("、", Trade.BuyReasons)) ／ 売った理由：@string.Join("、", Trade.Reasons)</p>
+    @if (Trade.Memo.Length > 0)
+    {
+        <p>メモ：@Trade.Memo</p>
+    }
+    <p>@RuleCoach.ForTrade(Trade)</p>
+    <label for="review-@Trade.Id" class="note">振り返り（良かった点、次に変えること）</label>
+    <div class="write">
+        <input id="review-@Trade.Id" class="text-input" maxlength="300" autocomplete="off" @bind="_text" @bind:event="oninput" />
+        <button type="button" class="btn" disabled="@(_text.Trim() == Trade.Review)" @onclick="() => State.WriteReviewAsync(Trade, _text)">保存</button>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Trade Trade { get; set; } = null!;
+
+    private string _text = "";
+
+    protected override void OnInitialized() => _text = Trade.Review;
+}

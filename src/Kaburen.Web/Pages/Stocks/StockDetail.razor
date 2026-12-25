@@ -56,6 +56,8 @@
                         Trades="game.Trading.Trades.Where(t => t.Code == company.Code)" />
         </section>
 
+        <CoachPanel Title="コーチのチェック" Comments="RuleCoach.ForStock(game, company.Code)" />
+
         <section class="panel">
             <h2>会社の情報</h2>
             <p>@company.Business</p>
@@ -124,6 +126,8 @@ else
     [Parameter] public string Code { get; set; } = "";
 
     private int _days = 80;
+
+    protected override Task OnParametersSetAsync() => State.MarkCompanyOpenedAsync();
 
     private static (string Name, double? Per)? Peers(StocksGame game, Company company)
     {

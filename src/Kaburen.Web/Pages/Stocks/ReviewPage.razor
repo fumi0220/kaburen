@@ -1,0 +1,96 @@
+@page "/stocks/review"
+@inherits GamePage
+
+<PageTitle>振り返り | かぶレン</PageTitle>
+@if (State.Stocks is { } game)
+{
+    var p = Performance.Of(game);
+    var difference = p.AssetRate - p.IndexRate;
+    <div class="stack">
+        <h1>@(p.Days == 0 ? "これから成績を記録します" : Math.Abs(difference) < 0.0005 ? "市場平均と同じくらいです" : difference > 0 ? "市場平均を上回っています" : "市場平均を下回っています")</h1>
+        <p>始めてから@(p.Days)営業日で、資産は<b class="num @Show.Color(p.AssetRate)">@Show.Percent(p.AssetRate)</b>、KABU指数は<b class="num @Show.Color(p.IndexRate)">@Show.Percent(p.IndexRate)</b>です。</p>
+
+        <section class="panel">
+            <h2>資産の推移</h2>
+            <AssetChart Values="game.Trading.AssetHistory" Index="game.Trading.IndexHistory" />
+        </section>
+
+        <section class="panel">
+            <h2>成績のまとめ</h2>
+            <dl class="metrics num">
+                <div><dt>売った回数</dt><dd>@(p.SoldCount)回</dd></div>
+                <div><dt>勝率</dt><dd>@(p.SoldCount == 0 ? "—" : $"{p.WinRate * 100:0}%")</dd></div>
+                <div><dt>売却の損益の合計</dt><dd class="@Show.Color(p.TotalProfit)">@Show.Difference(p.TotalProfit)</dd></div>
+                <div><dt>平均の利益</dt><dd>@(p.WinCount == 0 ? "—" : YenFormat.Full(p.AverageProfit))</dd></div>
+                <div><dt>平均の損失</dt><dd>@(p.LossCount == 0 ? "—" : YenFormat.Full(p.AverageLoss))</dd></div>
+                <div><dt>利益は損失の何倍か</dt><dd>@(p.WinCount == 0 || p.LossCount == 0 ? "—" : $"{p.ProfitLossRatio:0.0}倍")</dd></div>
+                <div><dt>資産の最大の落ち込み</dt><dd>@((p.MaxDrawdown * 100).ToString("0.0"))%</dd></div>
+            </dl>
+            <p class="note">損益は税金を引く前の金額です。</p>
+        </section>
+
+        <CoachPanel Title="コーチの振り返り" Comments="RuleCoach.ForReview(game)" />
+
+        <section class="panel">
+            <h2>買った理由ごとの成績</h2>
+            @if (p.Reasons.Count == 0)
+            {
+                <p>株を売ると、買ったときの理由ごとに成績が出ます。</p>
+            }
+            else
+            {
+                <table class="num">
+                    <thead><tr><th>理由</th><th>回数</th><th>勝率</th><th>損益</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in p.Reasons)
+                        {
+                            <tr><td>@r.Reason</td><td>@r.Count</td><td>@((100.0 * r.Wins / r.Count).ToString("0"))%</td><td class="@Show.Color(r.Profit)">@Show.Difference(r.Profit)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="note">理由を複数選んだ取引は、それぞれの理由に数えています。</p>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>売った取引</h2>
+            @if (p.SoldCount == 0)
+            {
+                <p>まだありません。</p>
+            }
+            @foreach (var trade in p.Sold.Reverse().Take(_soldLimit))
+            {
+                <SoldTrade Trade="trade" @key="trade.Id" />
+            }
+            @if (p.SoldCount > _soldLimit)
+            {
+                <button type="button" class="btn" @onclick="() => _soldLimit += 10">前の取引を見る</button>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>すべての約定</h2>
+            @if (game.Trading.Trades.Count == 0)
+            {
+                <p>まだありません。</p>
+            }
+            <ul class="trades num">
+                @foreach (var t in Enumerable.Reverse(game.Trading.Trades).Take(_tradeLimit))
+                {
+                    <li>
+                        <span>@Show.Day(t.Date)</span>
+                        <span><b class="@(t.Side == OrderSide.Buy ? "up" : "down")">@(t.Side == OrderSide.Buy ? "買" : "売")</b> @Companies.Get(t.Code).Name @t.Shares.ToString("#,0")株 × @Show.Price(t.Price)</span>
+                    </li>
+                }
+            </ul>
+            @if (game.Trading.Trades.Count > _tradeLimit)
+            {
+                <button type="button" class="btn" @onclick="() => _tradeLimit += 30">前の約定を見る</button>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private int _soldLimit = 5, _tradeLimit = 15;
+}

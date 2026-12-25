@@ -35,6 +35,12 @@ public sealed class StocksGame
     /// <summary>お気に入りの会社の番号。</summary>
     public List<string> Favorites { get; set; } = [];
 
+    /// <summary>達成したミッションの名前。</summary>
+    public List<string> Missions { get; set; } = [];
+
+    /// <summary>ほかの記録からは分からない操作をしたことの目印（ミッションの判定に使う）。</summary>
+    public List<string> Marks { get; set; } = [];
+
     /// <summary>新しいゲームを始める。</summary>
     public static StocksGame Start(long initialFunds, ulong seed)
     {

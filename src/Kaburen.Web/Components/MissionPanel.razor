@@ -1,0 +1,24 @@
+<section class="panel">
+    <h2>ミッション（@Game.Missions.Count / @MissionList.All.Count）</h2>
+    <p class="note">上から順に進めると、基本の操作を一通り経験できます。</p>
+    <ol>
+        @foreach (var m in MissionList.All)
+        {
+            var done = Game.Missions.Contains(m.Id);
+            <li class="@(done ? "done" : "")">
+                <span class="mark" aria-hidden="true">@(done ? "✓" : "")</span>
+                <div>
+                    <p><b>@m.Title</b>@(done ? "（達成）" : "")</p>
+                    @if (!done)
+                    {
+                        <p class="note">@m.Hint <a href="@m.Path">画面を開く</a></p>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public StocksGame Game { get; set; } = null!;
+}

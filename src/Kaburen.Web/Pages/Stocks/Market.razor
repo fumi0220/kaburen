@@ -34,6 +34,11 @@
             <p class="note">「5日進む」は、注文の結果が出た日や、保有中・お気に入りの会社にニュースが出た日で止まります。</p>
         </section>
 
+        @if (MissionList.Next(game) is { } mission)
+        {
+            <p class="mission"><b>次のミッション：</b>@mission.Title <a href="@mission.Path">取り組む</a></p>
+        }
+
         <section class="panel">
             <div class="row">
                 <h2>ニュース</h2>

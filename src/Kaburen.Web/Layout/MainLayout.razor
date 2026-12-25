@@ -28,6 +28,13 @@ else
             {
                 <p class="error" role="alert">@error</p>
             }
+            @if (State.NewMissions.Count > 0)
+            {
+                <div class="notice" role="status">
+                    <p><b>ミッション達成：</b>@string.Join("、", State.NewMissions.Select(m => m.Title))</p>
+                    <button type="button" class="btn" @onclick="State.CloseMissionNotice">閉じる</button>
+                </div>
+            }
             @if (State.NeedsInitialFunds && !IsSettingsPage)
             {
                 <Kaburen.Web.Pages.Common.InitialFundsSetup />

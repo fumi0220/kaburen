@@ -1,0 +1,15 @@
+@page "/stocks/learn"
+@inherits GamePage
+
+<PageTitle>学ぶ | かぶレン</PageTitle>
+@if (State.Stocks is { } game)
+{
+    <div class="stack">
+        <h1>学ぶ</h1>
+        <MissionPanel Game="game" />
+        <section class="panel">
+            <h2>レッスンと用語集</h2>
+            <p>準備中です。</p>
+        </section>
+    </div>
+}

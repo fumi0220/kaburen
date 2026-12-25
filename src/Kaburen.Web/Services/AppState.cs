@@ -3,6 +3,7 @@ using Kaburen.Core.Common.Persistence;
 using Kaburen.Core.Common.Products;
 using Kaburen.Core.Stocks;
 using Kaburen.Core.Stocks.Market;
+using Kaburen.Core.Stocks.Missions;
 using Kaburen.Core.Stocks.Trading;
 using Microsoft.JSInterop;
 
@@ -28,6 +29,9 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
 
     /// <summary>株式版のゲーム。まだ始めていないときは null。</summary>
     public StocksGame? Stocks { get; private set; }
+
+    /// <summary>今達成したばかりのミッション。</summary>
+    public IReadOnlyList<Mission> NewMissions { get; private set; } = [];
 
     /// <summary>選択中の商品で、初期資金の設定がまだ済んでいないか。</summary>
     public bool NeedsInitialFunds => Product.RequiresInitialFunds && Stocks is null;
@@ -153,6 +157,7 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
         var error = Stocks is { } game ? TradingDesk.Amend(game, orderId, price, shares, validUntil) : "";
         if (error is null)
         {
+            Mark(MissionList.AmendedOrder);
             await SaveStocksAsync();
         }
 
@@ -165,6 +170,40 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
         {
             await SaveStocksAsync();
         }
+    }
+
+    /// <summary>会社の画面を開いたことを記録する。</summary>
+    public async Task MarkCompanyOpenedAsync()
+    {
+        if (Mark(MissionList.OpenedCompany))
+        {
+            await SaveStocksAsync();
+        }
+    }
+
+    /// <summary>売った取引に、振り返りを書く。</summary>
+    public async Task WriteReviewAsync(Trade trade, string text)
+    {
+        trade.Review = text.Trim();
+        await SaveStocksAsync();
+    }
+
+    /// <summary>「ミッション達成」の表示を閉じる。</summary>
+    public void CloseMissionNotice()
+    {
+        NewMissions = [];
+        Changed?.Invoke();
+    }
+
+    private bool Mark(string mark)
+    {
+        if (Stocks is not { } game || game.Marks.Contains(mark))
+        {
+            return false;
+        }
+
+        game.Marks.Add(mark);
+        return true;
     }
 
     /// <summary>今夜のニュースを読んで、明日の動きを予想する。答え合わせを見た後は変えられない。</summary>
@@ -183,6 +222,7 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
         if (await TryStorageAsync(() => saveData.RemoveAsync(StocksModule.GameKey)))
         {
             Stocks = null;
+            NewMissions = [];
         }
 
         Changed?.Invoke();
@@ -239,6 +279,12 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
     {
         if (Stocks is { } game)
         {
+            // どの操作の後にも通る場所なので、ここでミッションの達成を確かめる
+            if (MissionList.Update(game) is { Count: > 0 } achieved)
+            {
+                NewMissions = achieved;
+            }
+
             await TryStorageAsync(() => saveData.SaveAsync(StocksModule.GameKey, game, StocksJsonContext.Default.StocksGame));
         }
 

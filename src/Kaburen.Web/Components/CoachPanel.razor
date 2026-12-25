@@ -1,0 +1,18 @@
+<section class="panel">
+    <h2>@Title</h2>
+    <ul class="coach">
+        @foreach (var c in Comments)
+        {
+            <li class="@(c.Tone switch { CoachTone.Good => "good", CoachTone.Caution => "caution", _ => "" })">
+                <b>@(c.Tone switch { CoachTone.Good => "良い点：", CoachTone.Caution => "注意：", _ => "" })@c.Title</b>
+                <p>@c.Text</p>
+            </li>
+        }
+    </ul>
+    <p class="note">決まったルールで、画面の数字だけから出しているコメントです。判断材料の1つとして使ってください。</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<CoachComment> Comments { get; set; } = [];
+}

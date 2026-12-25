@@ -1,0 +1,11 @@
+.frame { position: relative; padding-right: 64px; }
+svg { display: block; width: 100%; height: 220px; }
+path { fill: none; vector-effect: non-scaling-stroke; }
+.grid { stroke: var(--line); }
+.asset { stroke: var(--accent); stroke-width: 2.5; }
+.index { stroke: light-dark(#b8690a, #ffb454); stroke-width: 2; stroke-dasharray: 5 3; }
+.scale { position: absolute; top: 0; right: 0; width: 58px; height: 220px; }
+.scale span { position: absolute; transform: translateY(-50%); color: var(--text-sub); font-size: 0.75rem; white-space: nowrap; }
+.legend { display: grid; gap: 0.125rem; font-size: 0.9375rem; }
+.legend span::before { content: ""; display: inline-block; width: 18px; margin-right: 8px; vertical-align: middle; border-top: 3px solid var(--accent); }
+.legend .i::before { border-top: 3px dashed light-dark(#b8690a, #ffb454); }

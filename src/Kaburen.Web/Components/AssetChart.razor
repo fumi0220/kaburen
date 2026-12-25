@@ -1,0 +1,57 @@
+@* 総資産と、同じ金額をKABU指数に投資した場合の比較 *@
+<div class="frame">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="総資産は@(YenFormat.Full(Values[^1]))、KABU指数に投資した場合は@(YenFormat.Full(_index[^1]))">
+        @foreach (var line in _lines)
+        {
+            <path class="grid" d="M0 @N(Y(line))H100" />
+        }
+        <path class="index" d="@Path(_index)" />
+        <path class="asset" d="@Path(Values)" />
+    </svg>
+    <div class="scale num" aria-hidden="true">
+        @foreach (var line in _lines)
+        {
+            <span style="top:@N(Y(line))%">@YenFormat.Short(line).Replace("円", "")</span>
+        }
+    </div>
+</div>
+<p class="legend">
+    <span class="a">あなたの総資産 <b class="num">@YenFormat.Full(Values[^1])</b></span>
+    <span class="i">KABU指数に投資した場合 <b class="num">@YenFormat.Full(_index[^1])</b></span>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<long> Values { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<double> Index { get; set; } = [];
+
+    private List<long> _index = [], _lines = [];
+    private double _high, _low;
+
+    protected override void OnParametersSet()
+    {
+        _index = Index.Select(v => (long)Math.Round(Values[0] * v / Index[0])).ToList();
+        _high = Math.Max(Values.Max(), _index.Max());
+        _low = Math.Min(Values.Min(), _index.Min());
+        var margin = Math.Max(_high * 0.005, (_high - _low) * 0.08);
+        _high += margin;
+        _low -= margin;
+
+        // 目盛りは1万円の倍数にする
+        var rough = Math.Max(10_000, (_high - _low) / 3);
+        var unit = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+        var step = (long)new[] { 1, 2, 5, 10 }.Select(k => k * unit).First(k => k >= rough);
+        _lines = [];
+        for (var v = (long)Math.Ceiling(_low / step) * step; v < _high; v += step)
+        {
+            _lines.Add(v);
+        }
+    }
+
+    private double Y(double value) => (_high - value) / (_high - _low) * 100;
+
+    private string Path(IReadOnlyList<long> values) => values.Count == 1
+        ? $"M0 {N(Y(values[0]))}H100"
+        : "M" + string.Join('L', values.Select((v, i) => $"{N(i * 100.0 / (values.Count - 1))} {N(Y(v))}"));
+
+    private static string N(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

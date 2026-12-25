@@ -1,0 +1,4 @@
+.coach { display: grid; gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+li { padding-left: 0.75rem; border-left: 4px solid var(--line); }
+li.good { border-left-color: light-dark(#1d7a46, #5fd08f); }
+li.caution { border-left-color: light-dark(#b8690a, #ffb454); }

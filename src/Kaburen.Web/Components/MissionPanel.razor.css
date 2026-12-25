@@ -1,0 +1,5 @@
+ol { display: grid; margin: 0; padding: 0; list-style: none; }
+li { display: grid; grid-template-columns: 24px 1fr; gap: 0.75rem; padding-block: 0.625rem; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+.mark { display: grid; place-items: center; width: 24px; height: 24px; margin-top: 2px; border: 2px solid var(--line); border-radius: 6px; font-weight: 700; line-height: 1; }
+.done .mark { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
