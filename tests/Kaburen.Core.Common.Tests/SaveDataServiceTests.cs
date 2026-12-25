@@ -12,7 +12,7 @@ public class SaveDataServiceTests
     {
         var store = new MemoryStore();
 
-        Assert.Equal(SaveDataStatus.Ready, await new SaveDataService(store).PrepareAsync());
+        Assert.Equal(SaveDataStatus.Ready, await new SaveDataService(store, 1, []).PrepareAsync());
         Assert.Equal("1", store.Data["kaburen.version"]);
     }
 
@@ -22,7 +22,7 @@ public class SaveDataServiceTests
         var store = new MemoryStore();
         store.Data["kaburen.version"] = "99";
 
-        Assert.Equal(SaveDataStatus.TooNew, await new SaveDataService(store).PrepareAsync());
+        Assert.Equal(SaveDataStatus.TooNew, await new SaveDataService(store, 1, []).PrepareAsync());
         Assert.Equal("99", store.Data["kaburen.version"]);
     }
 
@@ -44,7 +44,7 @@ public class SaveDataServiceTests
     [Fact]
     public async Task 保存したデータを同じ内容で読める()
     {
-        var service = new SaveDataService(new MemoryStore());
+        var service = new SaveDataService(new MemoryStore(), 1, []);
 
         await service.SaveAsync("kaburen.sample", new Sample { Name = "テスト", Count = 3 }, TestJsonContext.Default.Sample);
         var loaded = await service.LoadAsync("kaburen.sample", TestJsonContext.Default.Sample);
@@ -59,7 +59,7 @@ public class SaveDataServiceTests
         var store = new MemoryStore();
         store.Data["kaburen.sample"] = "{こわれた";
 
-        Assert.Null(await new SaveDataService(store).LoadAsync("kaburen.sample", TestJsonContext.Default.Sample));
+        Assert.Null(await new SaveDataService(store, 1, []).LoadAsync("kaburen.sample", TestJsonContext.Default.Sample));
         Assert.Equal("{こわれた", store.Data["kaburen.sample.broken"]);
     }
 
@@ -70,12 +70,12 @@ public class SaveDataServiceTests
         from.Data["kaburen.version"] = "1";
         from.Data["kaburen.sample"] = "{\"name\":\"移す\"}";
         from.Data["ほかのサイト"] = "対象外";
-        var text = await new SaveDataService(from).ExportAsync(Now);
+        var text = await new SaveDataService(from, 1, []).ExportAsync(Now);
 
         var to = new MemoryStore();
         to.Data["kaburen.gone"] = "消えるデータ";
         to.Data["ほかのサイト"] = "残るデータ";
-        var service = new SaveDataService(to);
+        var service = new SaveDataService(to, 1, []);
         var (file, error) = service.ParseExport(text);
 
         Assert.Null(error);
@@ -100,7 +100,7 @@ public class SaveDataServiceTests
     [InlineData("{\"app\":\"kaburen\",\"version\":1,\"data\":null}")]
     public void 関係のないファイルは読み込まない(string text)
     {
-        var (file, error) = new SaveDataService(new MemoryStore()).ParseExport(text);
+        var (file, error) = new SaveDataService(new MemoryStore(), 1, []).ParseExport(text);
 
         Assert.Null(file);
         Assert.Contains("読み込めません", error);
@@ -109,7 +109,7 @@ public class SaveDataServiceTests
     [Fact]
     public void 新しい版で書き出したファイルは読み込まない()
     {
-        var (_, error) = new SaveDataService(new MemoryStore())
+        var (_, error) = new SaveDataService(new MemoryStore(), 1, [])
             .ParseExport("{\"app\":\"kaburen\",\"version\":2,\"data\":{}}");
 
         Assert.Contains("新しい版", error);
@@ -123,7 +123,7 @@ public class SaveDataServiceTests
         store.Data["kaburen.keep"] = "元のデータ";
         var file = new ExportFile { Data = new() { ["kaburen.a"] = "1", ["kaburen.b"] = "2" } };
 
-        await Assert.ThrowsAsync<IOException>(() => new SaveDataService(store).ApplyImportAsync(file));
+        await Assert.ThrowsAsync<IOException>(() => new SaveDataService(store, 1, []).ApplyImportAsync(file));
 
         Assert.Equal("元のデータ", store.Data["kaburen.keep"]);
         Assert.False(store.Data.ContainsKey("kaburen.a"));

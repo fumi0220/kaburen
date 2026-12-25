@@ -40,8 +40,9 @@ public class StocksGameTests
     public void 保存して読み直しても同じ内容になる()
     {
         // 乱数の状態は桁が大きいので、最大値でも変わらないことを確かめる
-        var game = StocksGame.Start(1_000_000, seed: ulong.MaxValue);
+        var game = StocksGame.Start(1_000_000, seed: 1);
         game.AdvanceDay();
+        game.RandomState = ulong.MaxValue;
 
         var json = JsonSerializer.Serialize(game, StocksJsonContext.Default.StocksGame);
         var loaded = JsonSerializer.Deserialize(json, StocksJsonContext.Default.StocksGame)!;
@@ -60,6 +61,30 @@ public class StocksGameTests
         var game = StocksGame.Start(1_000_000, seed: 1);
         game.Cash = -1;
         Assert.False(game.IsValid());
+    }
+
+    [Fact]
+    public void 版1の保存データは資金と日付を引き継いで市場が加わる()
+    {
+        var data = new Dictionary<string, string>
+        {
+            [StocksModule.GameKey] = """{"initialFunds":300000,"cash":300000,"today":"2027-01-11","randomState":123}""",
+        };
+
+        StocksSaveFormat.Migrations.Single().Apply(data);
+        var game = JsonSerializer.Deserialize(data[StocksModule.GameKey], StocksJsonContext.Default.StocksGame)!;
+
+        Assert.True(game.IsValid());
+        Assert.Equal(300_000, game.InitialFunds);
+        Assert.Equal(new DateOnly(2027, 1, 11), game.Today);
+    }
+
+    [Fact]
+    public void 版1の壊れたデータは変更しない()
+    {
+        var data = new Dictionary<string, string> { [StocksModule.GameKey] = "{x" };
+        StocksSaveFormat.Migrations.Single().Apply(data);
+        Assert.Equal("{x", data[StocksModule.GameKey]);
     }
 
     [Fact]

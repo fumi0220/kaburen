@@ -1,3 +1,76 @@
 @page "/stocks/list"
+@inherits GamePage
 
-<ComingSoon Title="銘柄" Description="架空の7社の一覧、チャート、会社情報を表示します。" />
+<PageTitle>銘柄 | かぶレン</PageTitle>
+@if (State.Stocks is { } game)
+{
+    var rows = Rows(game).ToList();
+    <div class="stack">
+        <h1>銘柄</h1>
+        <div class="tools">
+            <input class="text-input" type="search" placeholder="名前か番号で探す" aria-label="名前か番号で探す" @bind="_query" @bind:event="oninput" />
+            <select class="text-input" aria-label="業種で絞り込む" @bind="_sector">
+                <option value="">すべての業種</option>
+                @foreach (var sector in Companies.Sectors)
+                {
+                    <option value="@sector.Id">@sector.Name</option>
+                }
+            </select>
+            <select class="text-input" aria-label="並べ替え" @bind="_sort">
+                <option value="code">番号順</option>
+                <option value="up">値上がり順</option>
+                <option value="down">値下がり順</option>
+                <option value="cheap">株価の安い順</option>
+            </select>
+        </div>
+        <div class="segment" role="group" aria-label="絞り込み">
+            <button type="button" aria-pressed="@(_favoriteOnly ? "true" : "false")" @onclick="() => _favoriteOnly = !_favoriteOnly">お気に入り</button>
+            <button type="button" aria-pressed="@(_affordableOnly ? "true" : "false")" @onclick="() => _affordableOnly = !_affordableOnly">今の資金で100株買える</button>
+        </div>
+
+        @if (rows.Count == 0)
+        {
+            <p>条件に合う会社がありません。絞り込みを減らしてください。</p>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var (company, stock) in rows)
+                {
+                    <li>
+                        <a href="stocks/list/@company.Code">
+                            <span class="name">
+                                <b>@company.Name</b>
+                                <small>@company.Code @Companies.SectorOf(company).Name@(game.Favorites.Contains(company.Code) ? "・お気に入り" : "")</small>
+                            </span>
+                            <Sparkline Values="stock.Close" />
+                            <span class="price num"><b>@Show.Price(stock.Last)</b><small class="@Show.Color(stock.Change)">@Show.Percent(stock.Change)</small></span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    private string _query = "", _sector = "", _sort = "code";
+    private bool _favoriteOnly, _affordableOnly;
+
+    private IEnumerable<(Company Company, StockSeries Stock)> Rows(StocksGame game)
+    {
+        var query = _query.Normalize(System.Text.NormalizationForm.FormKC).Trim();
+        var rows = Companies.All.Select(c => (Company: c, Stock: game.Market.Find(c.Code)!))
+            .Where(r => query.Length == 0 || r.Company.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || r.Company.Code.StartsWith(query))
+            .Where(r => _sector.Length == 0 || r.Company.SectorId == _sector)
+            .Where(r => !_favoriteOnly || game.Favorites.Contains(r.Company.Code))
+            .Where(r => !_affordableOnly || r.Stock.Last * 100L <= game.Cash);
+        return _sort switch
+        {
+            "up" => rows.OrderByDescending(r => r.Stock.Change),
+            "down" => rows.OrderBy(r => r.Stock.Change),
+            "cheap" => rows.OrderBy(r => r.Stock.Last),
+            _ => rows,
+        };
+    }
+}

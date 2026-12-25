@@ -22,7 +22,7 @@
     @if (State.Stocks is { } game)
     {
         <div class="day">
-            <span class="date">@game.Today.ToString("M/d")（@Weekday(game.Today)）</span>
+            <span class="date">@Show.Day(game.Today)</span>
             <button type="button" class="btn btn-primary next" @onclick="State.AdvanceDayAsync">次の日へ ▶</button>
         </div>
     }
@@ -38,8 +38,6 @@
         await State.SelectProductAsync(product);
         Navigation.NavigateTo(product.MenuItems[0].Path);
     }
-
-    private static char Weekday(DateOnly date) => "日月火水木金土"[(int)date.DayOfWeek];
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 

@@ -1,0 +1,129 @@
+@page "/stocks/list/{Code}"
+@inherits GamePage
+
+@if (State.Stocks is { } game && Companies.Find(Code) is { } company && game.Market.Find(company.Code) is { } stock)
+{
+    var sector = Companies.SectorOf(company);
+    var stats = StockStats.Of(stock, company);
+    var isFavorite = game.Favorites.Contains(company.Code);
+    <PageTitle>@company.Name | かぶレン</PageTitle>
+    <div class="stack">
+        <a class="back" href="stocks/list">銘柄の一覧に戻る</a>
+        <section class="row head">
+            <div>
+                <h1>@company.Name</h1>
+                <p class="note">@company.Code @sector.Name</p>
+            </div>
+            <div class="now num">
+                <b>@Show.Price(stock.Last)</b>
+                <span class="@Show.Color(stock.Change)">@Show.Difference(stock.Last - stock.Base[^1])（@Show.Percent(stock.Change)）</span>
+            </div>
+        </section>
+        @if (company.IsExDividendDate(game.Today))
+        {
+            <p class="note">今日は配当落ち日です。変化は、昨日の終値から配当@(company.DividendPerTime)円を引いた値段と比べています。</p>
+        }
+        <div>
+            <button type="button" class="btn" aria-pressed="@(isFavorite ? "true" : "false")" @onclick="() => State.ToggleFavoriteAsync(company.Code)">
+                @(isFavorite ? "お気に入りから外す" : "お気に入りに入れる")
+            </button>
+        </div>
+
+        <section class="panel">
+            <div class="row">
+                <h2>チャート</h2>
+                <div class="segment" role="group" aria-label="表示する期間">
+                    @foreach (var days in new[] { 40, 80, 160 })
+                    {
+                        <button type="button" aria-pressed="@(_days == days ? "true" : "false")" @onclick="() => _days = days">@(days)日</button>
+                    }
+                </div>
+            </div>
+            <PriceChart Market="game.Market" Stock="stock" Days="_days" />
+        </section>
+
+        <section class="panel">
+            <h2>会社の情報</h2>
+            <p>@company.Business</p>
+            <p><b>強み：</b>@company.Strength</p>
+            <p><b>リスク：</b>@company.Risk</p>
+            <p><b>業種の特徴：</b>@sector.Note</p>
+        </section>
+
+        <section class="panel">
+            <h2>投資指標</h2>
+            <dl class="metrics num">
+                <div><dt>100株の金額</dt><dd>@Show.Price(stock.Last * 100L)</dd></div>
+                <div><dt>PER（利益の何年分か）</dt><dd>@(stats.Per is { } per ? Show.Number(per, 1) + "倍" : "赤字のため計算できません")</dd></div>
+                <div><dt>PBR（純資産の何倍か）</dt><dd>@Show.Number(stats.Pbr, 2)倍</dd></div>
+                <div><dt>配当利回り（年間）</dt><dd>@(company.Dividend > 0 ? (stats.DividendYield * 100).ToString("0.0") + "%" : "配当なし")</dd></div>
+                <div><dt>1株あたりの年間利益</dt><dd>@Show.Number(stock.Eps, 1)円</dd></div>
+                <div><dt>これまでの安値と高値</dt><dd>@stats.Low.ToString("#,0")〜@Show.Price(stats.High)</dd></div>
+            </dl>
+            @if (Peers(game, company) is { Per: { } peerPer } peer)
+            {
+                <p class="note">同じ業種の@(peer.Name)のPERは@(Show.Number(peerPer, 1))倍です。PERは、同じ業種どうしで比べます。</p>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>値動きの荒さ</h2>
+            <p>1日の値動きは、平均すると<b class="num">上下@((stats.DailySwing * 100).ToString("0.0"))%</b>ほどです。100株なら、1日で約@(Show.Price(Math.Round(stock.Last * stats.DailySwing) * 100))動く計算です。</p>
+            <ul class="swings num">
+                @foreach (var (name, swing) in Swings(game, company, stats))
+                {
+                    <li><span>@name</span><i style="width:@((int)Math.Min(100, swing * 2000))%"></i><span>@((swing * 100).ToString("0.0"))%</span></li>
+                }
+            </ul>
+            @{
+                var (low, high) = PriceRules.DailyRange(NextBase(company, stock, game.Today));
+            }
+            <p>次の営業日に動ける範囲は、@low.ToString("#,0")円から@(Show.Price(high))までです（制限値幅）。注文できる値段は@(PriceRules.TickSize(stock.Last))円刻みです。</p>
+        </section>
+
+        <section class="panel">
+            <h2>この会社のニュース</h2>
+            @{
+                var news = game.Market.News.Where(n => n.Code == company.Code && n.Body.Length > 0).Reverse().Take(5).ToList();
+            }
+            @if (news.Count == 0)
+            {
+                <p>最近のニュースはありません。</p>
+            }
+            @foreach (var item in news)
+            {
+                <NewsCard News="item" ShowLink="false" @key="item.Id" />
+            }
+        </section>
+    </div>
+}
+else
+{
+    <PageTitle>会社が見つかりません | かぶレン</PageTitle>
+    <div class="stack">
+        <h1>会社が見つかりません</h1>
+        <div><a href="stocks/list">銘柄の一覧に戻る</a></div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+
+    private int _days = 80;
+
+    private static (string Name, double? Per)? Peers(StocksGame game, Company company)
+    {
+        var peer = Companies.All.FirstOrDefault(c => c.SectorId == company.SectorId && c.Code != company.Code);
+        return peer is null || game.Market.Find(peer.Code) is not { } stock ? null : (peer.Name, StockStats.Of(stock, peer).Per);
+    }
+
+    private static IEnumerable<(string, double)> Swings(StocksGame game, Company company, StockStats stats)
+    {
+        yield return (company.Name, stats.DailySwing);
+        yield return ("全社の平均", game.Market.Stocks.Average(s => StockStats.Of(s, Companies.Get(s.Code)).DailySwing));
+    }
+
+    /// <summary>次の営業日の基準値段。配当落ち日なら、終値から配当を引く。</summary>
+    private static int NextBase(Company company, StockSeries stock, DateOnly today) =>
+        company.IsLastCumDividendDate(today) ? stock.Last - company.DividendPerTime : stock.Last;
+}

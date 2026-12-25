@@ -20,7 +20,8 @@ builder.Services.AddSingleton(new ProductCatalog(
 // 画面で使うサービスの登録（ここで登録したものは、各画面の @inject で受け取れる）
 builder.Services.AddScoped<BrowserService>();
 builder.Services.AddScoped<IKeyValueStore>(services => services.GetRequiredService<BrowserService>());
-builder.Services.AddScoped<SaveDataService>();
+builder.Services.AddScoped(services => new SaveDataService(
+    services.GetRequiredService<IKeyValueStore>(), StocksSaveFormat.Version, StocksSaveFormat.Migrations));
 builder.Services.AddScoped<AppState>();
 
 await builder.Build().RunAsync();

@@ -1,0 +1,22 @@
+@* 直近30日の株価の動きを表す、小さな折れ線 *@
+<svg viewBox="0 0 100 40" preserveAspectRatio="none" width="100%" height="28" aria-hidden="true">
+    <polyline points="@Points" fill="none" stroke="var(@(IsUp ? "--up" : "--down"))" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<int> Values { get; set; } = [];
+
+    private List<int> Recent => Values.Skip(Math.Max(0, Values.Count - 30)).ToList();
+    private bool IsUp => Recent[^1] >= Recent[0];
+
+    private string Points
+    {
+        get
+        {
+            var recent = Recent;
+            double min = recent.Min(), range = Math.Max(1, recent.Max() - min);
+            return string.Join(' ', recent.Select((v, i) => FormattableString.Invariant(
+                $"{i * 100.0 / Math.Max(1, recent.Count - 1):0.#},{37 - (v - min) / range * 34:0.#}")));
+        }
+    }
+}

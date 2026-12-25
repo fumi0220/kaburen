@@ -36,4 +36,15 @@ public sealed class SeededRandom(ulong state)
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(min, max);
         return (int)(min + (long)(NextDouble() * ((long)max - min)));
     }
+
+    /// <summary>平均0・標準偏差1の正規分布に従う乱数を1つ作る（ボックス＝ミュラー法）。</summary>
+    public double NextGaussian()
+    {
+        var u = 1.0 - NextDouble(); // 0 の対数を避けるため、0より大きい値にする
+        var v = NextDouble();
+        return Math.Sqrt(-2.0 * Math.Log(u)) * Math.Cos(2.0 * Math.PI * v);
+    }
+
+    /// <summary>一覧から1つ選ぶ。</summary>
+    public T Pick<T>(IReadOnlyList<T> items) => items[NextInt(0, items.Count)];
 }

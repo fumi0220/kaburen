@@ -1,4 +1,5 @@
 using Kaburen.Core.Common.Persistence;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Kaburen.Web.Services;
@@ -22,6 +23,10 @@ public sealed class BrowserService(IJSRuntime js) : IKeyValueStore, IAsyncDispos
 
     public async Task ApplyThemeAsync(string theme) =>
         await (await ModuleAsync()).InvokeVoidAsync("applyTheme", theme);
+
+    /// <summary>触れた場所が、部品の左端から何割の位置かを返す。</summary>
+    public async Task<double> RelativeXAsync(ElementReference element, double clientX) =>
+        await (await ModuleAsync()).InvokeAsync<double>("relativeX", element, clientX);
 
     /// <summary>文字をファイルとして書き出す。戻り値は shared / cancelled / downloaded のどれか。</summary>
     public async Task<string> SaveFileAsync(string name, string text) =>

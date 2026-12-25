@@ -1,0 +1,176 @@
+@* ローソク足のチャート。SVGで描き、触れた日の値段を上に表示する *@
+@inject BrowserService Browser
+
+<div class="chart">
+    <p class="readout num" aria-live="off">
+        <b>@Show.Day(Market.Days[Current])</b>
+        <span>始 @Stock.Open[Current].ToString("#,0")</span>
+        <span>高 @Stock.High[Current].ToString("#,0")</span>
+        <span>安 @Stock.Low[Current].ToString("#,0")</span>
+        <span>終 <b class="@Show.Color(Stock.ChangeAt(Current))">@Stock.Close[Current].ToString("#,0")</b></span>
+        <span>出来高 @VolumeText(Stock.Volume[Current])</span>
+    </p>
+
+    <div class="frame">
+        <div class="plot" @ref="_plot" role="img" aria-label="@Summary"
+             @onpointerdown="ReadAsync" @onpointermove="ReadAsync" @onpointerleave="() => _selected = null">
+            <svg viewBox="0 0 @(N(_width)) 100" preserveAspectRatio="none" aria-hidden="true">
+                @foreach (var line in _gridLines)
+                {
+                    <path class="grid" d="M0 @N(Y(line))H@(N(_width))" />
+                }
+                <path class="vol" d="@_volumePath" />
+                <path class="candle-up" d="@_upWicks" /><path class="body-up" d="@_upBodies" />
+                <path class="candle-down" d="@_downWicks" /><path class="body-down" d="@_downBodies" />
+                <path class="ma5" d="@_ma5" /><path class="ma25" d="@_ma25" />
+                @if (_selected is { } s)
+                {
+                    <path class="cursor" d="M@(N(X(s))) 0V100" />
+                }
+            </svg>
+            @foreach (var mark in _marks)
+            {
+                <span class="mark" style="left:@(N(X(mark) / _width * 100))%"></span>
+            }
+        </div>
+        <div class="scale num" aria-hidden="true">
+            @foreach (var line in _gridLines)
+            {
+                <span style="top:@(N(Y(line)))%">@line.ToString("#,0")</span>
+            }
+        </div>
+        <div class="months" aria-hidden="true">
+            @foreach (var (index, month) in _months)
+            {
+                <span style="left:@(N(X(index) / _width * 100))%">@(month)月</span>
+            }
+        </div>
+    </div>
+
+    <p class="legend note"><span class="key5">5日平均</span><span class="key25">25日平均</span><span class="keymark">ニュースの反応日</span></p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MarketState Market { get; set; } = null!;
+    [Parameter, EditorRequired] public StockSeries Stock { get; set; } = null!;
+
+    /// <summary>表示する日数。</summary>
+    [Parameter] public int Days { get; set; } = 80;
+
+    // 縦の位置は 0〜100。上の76までを株価、80から下を出来高に使う
+    private const double PriceBottom = 76;
+    private const double VolumeTop = 80;
+    private const double Step = 10; // 1日分の横幅
+
+    private ElementReference _plot;
+    private int? _selected;
+    private int _from;
+    private double _width, _high, _low;
+    private string _upWicks = "", _upBodies = "", _downWicks = "", _downBodies = "", _volumePath = "", _ma5 = "", _ma25 = "";
+    private List<int> _gridLines = [], _marks = [];
+    private List<(int Index, int Month)> _months = [];
+
+    private int Last => Stock.Close.Count - 1;
+    private int Current => _selected ?? Last;
+
+    private string Summary =>
+        $"直近{Last - _from + 1}日の株価。最高{Stock.High.Skip(_from).Max():#,0}円、最低{Stock.Low.Skip(_from).Min():#,0}円、最後の終値{Stock.Last:#,0}円";
+
+    protected override void OnParametersSet()
+    {
+        _selected = null;
+        _from = Math.Max(0, Stock.Close.Count - Days);
+        _width = (Last - _from + 1) * Step;
+
+        var ma5 = StockStats.MovingAverage(Stock.Close, 5);
+        var ma25 = StockStats.MovingAverage(Stock.Close, 25);
+        var averages = ma25.Skip(_from).OfType<double>().ToList();
+        _high = Math.Max(Stock.High.Skip(_from).Max(), averages.DefaultIfEmpty(0).Max());
+        _low = Math.Min(Stock.Low.Skip(_from).Min(), averages.DefaultIfEmpty(double.MaxValue).Min());
+        var margin = Math.Max(1, (_high - _low) * 0.05);
+        _high += margin;
+        _low -= margin;
+
+        // 1本ずつ部品にすると重いため、同じ色のものを1つの線にまとめて描く
+        var (upWick, upBody, downWick, downBody, volume) = (new System.Text.StringBuilder(), new System.Text.StringBuilder(),
+            new System.Text.StringBuilder(), new System.Text.StringBuilder(), new System.Text.StringBuilder());
+        double maxVolume = Stock.Volume.Skip(_from).Max();
+        for (var i = _from; i <= Last; i++)
+        {
+            var isUp = Stock.Close[i] >= Stock.Open[i];
+            var top = Y(Math.Max(Stock.Open[i], Stock.Close[i]));
+            var bottom = Math.Max(top + 0.4, Y(Math.Min(Stock.Open[i], Stock.Close[i])));
+            (isUp ? upWick : downWick).Append($"M{N(X(i))} {N(Y(Stock.High[i]))}V{N(Y(Stock.Low[i]))}");
+            Box(isUp ? upBody : downBody, i, top, bottom);
+            Box(volume, i, 100 - Stock.Volume[i] / maxVolume * (100 - VolumeTop), 100);
+        }
+
+        (_upWicks, _upBodies, _downWicks, _downBodies, _volumePath) =
+            (upWick.ToString(), upBody.ToString(), downWick.ToString(), downBody.ToString(), volume.ToString());
+        (_ma5, _ma25) = (Line(ma5), Line(ma25));
+        _gridLines = Grid();
+        _marks = Market.News.Where(n => n.Code == Stock.Code).Select(n => Market.Days.IndexOf(n.Date) + 1)
+            .Where(i => i > _from && i <= Last).Distinct().ToList();
+
+        _months = [];
+        for (var i = _from + 1; i <= Last; i++)
+        {
+            if (Market.Days[i].Month != Market.Days[i - 1].Month && X(i) > _width * 0.03 && X(i) < _width * 0.97)
+            {
+                _months.Add((i, Market.Days[i].Month));
+            }
+        }
+
+        if (_months.Count > 6)
+        {
+            _months = _months.Where((_, i) => i % 2 == 0).ToList();
+        }
+    }
+
+    private async Task ReadAsync(PointerEventArgs e)
+    {
+        var ratio = await Browser.RelativeXAsync(_plot, e.ClientX);
+        _selected = Math.Clamp(_from + (int)(ratio * (Last - _from + 1)), _from, Last);
+    }
+
+    private double X(int i) => (i - _from + 0.5) * Step;
+    private double Y(double price) => 2 + (_high - price) / (_high - _low) * (PriceBottom - 2);
+
+    private void Box(System.Text.StringBuilder path, int i, double top, double bottom) =>
+        path.Append($"M{N(X(i) - Step * 0.35)} {N(top)}h{N(Step * 0.7)}V{N(bottom)}h-{N(Step * 0.7)}z");
+
+    private string Line(double?[] values)
+    {
+        var path = new System.Text.StringBuilder();
+        for (var i = _from; i <= Last; i++)
+        {
+            if (values[i] is { } v)
+            {
+                path.Append(path.Length == 0 ? 'M' : 'L').Append(N(X(i))).Append(' ').Append(N(Y(v)));
+            }
+        }
+
+        return path.ToString();
+    }
+
+    /// <summary>目盛りの値段。1・2・5のきりのよい間隔にする。</summary>
+    private List<int> Grid()
+    {
+        var rough = (_high - _low) / 4;
+        var unit = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(1, rough))));
+        var step = (int)Math.Max(1, new[] { 1, 2, 5, 10 }.Select(k => k * unit).First(k => k >= rough));
+        var lines = new List<int>();
+        for (var v = (int)Math.Ceiling(_low / step) * step; v < _high; v += step)
+        {
+            lines.Add(v);
+        }
+
+        return lines;
+    }
+
+    private static string VolumeText(int hundreds) =>
+        hundreds >= 100 ? $"{hundreds / 100.0:#,0.0}万株" : $"{hundreds * 100:#,0}株";
+
+    // SVGでは、小数点に必ず「.」を使う
+    private static string N(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

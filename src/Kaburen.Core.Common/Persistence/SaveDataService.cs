@@ -17,9 +17,6 @@ public enum SaveDataStatus
 /// <summary>保存データの読み書き、版番号の管理、書き出しと読み込みを行う。</summary>
 public sealed class SaveDataService
 {
-    /// <summary>現在の保存形式の版番号。形式を変えたら1つ増やし、ISaveMigration を追加する。</summary>
-    public const int LatestVersion = 1;
-
     /// <summary>読み込めるファイルの大きさの上限（文字数）。</summary>
     public const int MaxImportLength = 5_000_000;
 
@@ -33,9 +30,9 @@ public sealed class SaveDataService
     private readonly int _currentVersion;
     private readonly IReadOnlyList<ISaveMigration> _migrations;
 
-    public SaveDataService(IKeyValueStore store) : this(store, LatestVersion, []) { }
-
-    /// <summary>テストで版番号と移行の処理を差し替えられるようにしたコンストラクター。</summary>
+    /// <param name="store">保存する場所。</param>
+    /// <param name="currentVersion">現在の保存形式の版番号。形式を変えたら1つ増やす。</param>
+    /// <param name="migrations">古い版から直す処理。版を1つ増やすたびに1つ追加する。</param>
     public SaveDataService(IKeyValueStore store, int currentVersion, IReadOnlyList<ISaveMigration> migrations)
     {
         _store = store;

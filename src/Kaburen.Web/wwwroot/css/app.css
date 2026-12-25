@@ -89,6 +89,28 @@ a { color: var(--accent); }
 .note { color: var(--text-sub); font-size: 0.9375rem; }
 .error { color: var(--danger); font-weight: 600; }
 
+.up { color: var(--up); }
+.down { color: var(--down); }
+.num { font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+
+/* 選択肢を横に並べるボタン（1つだけ選べる） */
+.segment { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.segment button {
+    min-height: 40px;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9375rem;
+    cursor: pointer;
+}
+.segment button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+.back { display: inline-flex; align-items: center; min-height: 44px; }
+
 /* ----- 起動中の表示 ----- */
 .loading { display: grid; justify-items: center; gap: 0.75rem; padding-top: 30vh; }
 .loading-name { font-size: 1.5rem; font-weight: 700; }

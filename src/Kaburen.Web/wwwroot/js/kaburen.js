@@ -12,6 +12,12 @@ export function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
 }
 
+// ----- チャート：触れた場所が、左端から何割の位置か（0〜1）を返す -----
+export function relativeX(element, clientX) {
+    const box = element.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+}
+
 // ----- ファイルの書き出し -----
 // スマホでは共有の画面（「ファイルに保存」など）、PCではダウンロードにする。
 // 戻り値：shared（共有した） / cancelled（取りやめた） / downloaded（ダウンロードした）

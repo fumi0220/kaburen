@@ -2,6 +2,7 @@ using System.Text.Json;
 using Kaburen.Core.Common.Persistence;
 using Kaburen.Core.Common.Products;
 using Kaburen.Core.Stocks;
+using Kaburen.Core.Stocks.Market;
 using Microsoft.JSInterop;
 
 namespace Kaburen.Web.Services;
@@ -48,6 +49,12 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
 
                 var game = await saveData.LoadAsync(StocksModule.GameKey, StocksJsonContext.Default.StocksGame);
                 Stocks = game?.IsValid() == true ? game : null;
+                if (Stocks is not null && MarketEngine.AddMissingCompanies(Stocks.Market))
+                {
+                    // アプリの更新で増えた会社を、練習中の市場にも加える
+                    await SaveStocksAsync();
+                }
+
                 await browser.ApplyThemeAsync(Settings.Theme);
             }
         }
@@ -86,15 +93,50 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
         await SaveStocksAsync();
     }
 
-    public async Task AdvanceDayAsync()
+    public Task AdvanceDayAsync() => AdvanceDaysAsync(1);
+
+    /// <summary>最大 days 日進める。確かめたいニュースが出た日で止まる。</summary>
+    public async Task AdvanceDaysAsync(int days)
     {
         if (Stocks is null)
         {
             return;
         }
 
-        Stocks.AdvanceDay();
+        for (var i = 0; i < days; i++)
+        {
+            Stocks.AdvanceDay();
+            if (Stocks.HasNewsToCheck())
+            {
+                break;
+            }
+        }
+
         await SaveStocksAsync();
+    }
+
+    /// <summary>お気に入りに入れる、または外す。</summary>
+    public async Task ToggleFavoriteAsync(string code)
+    {
+        if (Stocks is { } game)
+        {
+            if (!game.Favorites.Remove(code))
+            {
+                game.Favorites.Add(code);
+            }
+
+            await SaveStocksAsync();
+        }
+    }
+
+    /// <summary>今夜のニュースを読んで、明日の動きを予想する。答え合わせを見た後は変えられない。</summary>
+    public async Task PredictAsync(NewsItem news, int direction)
+    {
+        if (Stocks is { } game && news.Date == game.Today && news.Prediction is null)
+        {
+            news.Prediction = direction;
+            await SaveStocksAsync();
+        }
     }
 
     /// <summary>株式版を最初からやり直す。設定とレッスンの進み具合は残す。</summary>

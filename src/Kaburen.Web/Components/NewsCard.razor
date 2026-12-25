@@ -1,0 +1,84 @@
+@* ニュース1件。今夜のニュースは、予想を選ぶまで「読み方」を隠す *@
+@inject AppState State
+
+<article class="news">
+    <p class="meta"><span class="kind">@KindName</span> @Show.Day(News.Date)の夜</p>
+    <h3>@News.Title</h3>
+    <p>@News.Body</p>
+
+    @if (IsTonight && News.Prediction is null)
+    {
+        <div>
+            <p class="ask" id="ask-@News.Id">次の営業日、@(Target)はどう動くと思いますか？</p>
+            <div class="segment" role="group" aria-labelledby="ask-@News.Id">
+                <button type="button" @onclick="() => State.PredictAsync(News, 1)">上がる</button>
+                <button type="button" @onclick="() => State.PredictAsync(News, 0)">動かない（±1%）</button>
+                <button type="button" @onclick="() => State.PredictAsync(News, -1)">下がる</button>
+            </div>
+            <p class="note">選ぶと、読み方が出ます。</p>
+        </div>
+    }
+    else
+    {
+        @if (News.Prediction is { } guess)
+        {
+            <p>
+                あなたの予想：<b>@DirectionName(guess)</b>
+                @if (News.Result is { } r)
+                {
+                    <span>（@(guess == r.Direction ? "当たり" : "はずれ")）</span>
+                }
+            </p>
+        }
+
+        @if (News.Result is { } result)
+        {
+            <div class="result">
+                <p><b>翌営業日の@(Target)：<span class="num @Show.Color(result.Close)">@Show.Percent(result.Close)</span></b></p>
+                @if (News.Code is not null)
+                {
+                    <dl>
+                        @foreach (var (label, value) in Parts(result))
+                        {
+                            <dt>@label</dt>
+                            <dd class="num @Show.Color(value)">@Show.Percent(value)</dd>
+                        }
+                    </dl>
+                    <p class="note">始値の時点では@(Show.Percent(result.Open))。@(OpenedAlready(result) ? "反応の多くは、取引が始まった時点で終わっていました。" : "")</p>
+                }
+            </div>
+        }
+
+        <p class="guide"><b>読み方</b> @News.Guide</p>
+    }
+
+    @if (ShowLink && News.Code is not null)
+    {
+        <p><a href="stocks/list/@News.Code">@(Target)のチャートを見る</a></p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public NewsItem News { get; set; } = null!;
+
+    /// <summary>会社の画面へのリンクを出すか。</summary>
+    [Parameter] public bool ShowLink { get; set; } = true;
+
+    private bool IsTonight => News.Date == State.Stocks?.Today;
+    private string Target => Companies.Find(News.Code)?.Name ?? "KABU指数";
+
+    private string KindName => News.Kind switch
+    {
+        NewsKind.Earnings => "決算",
+        NewsKind.Economy => "経済",
+        NewsKind.Rumor => "観測報道",
+        _ => "会社",
+    };
+
+    private static string DirectionName(int direction) => direction switch { 1 => "上がる", -1 => "下がる", _ => "動かない" };
+
+    private static (string, double)[] Parts(NewsResult r) =>
+        [("市場全体の動き", r.Market), ("同じ業種の動き", r.Sector), ("この会社だけの動き", r.Own)];
+
+    private static bool OpenedAlready(NewsResult r) => Math.Abs(r.Open) > 0.015 && Math.Abs(r.Open) > Math.Abs(r.Close) * 0.6;
+}

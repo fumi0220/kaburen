@@ -1,3 +1,142 @@
 @page "/stocks/market"
+@inherits GamePage
 
-<ComingSoon Title="マーケット" Description="市場全体のニュース、KABU指数、予定カレンダーを表示します。" />
+<PageTitle>マーケット | かぶレン</PageTitle>
+@if (State.Stocks is { } game)
+{
+    var market = game.Market;
+    var rising = market.Stocks.Count(s => s.Change > 0);
+    <div class="stack">
+        <section class="stack">
+            <h1>KABU指数は@(Mood(market.IndexChange))、<span class="num @Show.Color(market.IndexChange)">@Show.Percent(market.IndexChange)</span></h1>
+            <p>@Breadth(market, rising)</p>
+            <dl class="figures num">
+                <div><dt>KABU指数</dt><dd>@Show.Number(market.Index[^1], 2)</dd></div>
+                <div><dt>25日平均との差</dt><dd>@Show.Percent(market.Index[^1] / market.Index.TakeLast(25).Average() - 1, 1)</dd></div>
+                <div><dt>値上がりした会社</dt><dd>@rising / @(market.Stocks.Count)社</dd></div>
+            </dl>
+            <div class="row">
+                <p class="note">KABU指数は、このアプリの全社の動きをまとめた架空の指数です。</p>
+                <button type="button" class="btn" @onclick="() => State.AdvanceDaysAsync(5)">5日進む</button>
+            </div>
+            <p class="note">「5日進む」は、お気に入りの会社にニュースが出た日で止まります。</p>
+        </section>
+
+        <section class="panel">
+            <div class="row">
+                <h2>ニュース</h2>
+                <div class="segment" role="group" aria-label="ニュースの絞り込み">
+                    @foreach (var (value, label) in Filters)
+                    {
+                        <button type="button" aria-pressed="@(_filter == value ? "true" : "false")" @onclick="() => (_filter, _limit) = (value, FirstLimit)">@label</button>
+                    }
+                </div>
+            </div>
+            @{
+                var news = Filtered(game).ToList();
+            }
+            @if (news.Count == 0)
+            {
+                <p>@(_filter == "favorite" ? "お気に入りの会社のニュースはありません。会社の画面の「お気に入りに入れる」で登録できます。" : "ニュースはまだありません。「次の日へ」で進めてください。")</p>
+            }
+            @foreach (var item in news.Take(_limit))
+            {
+                <NewsCard News="item" @key="item.Id" />
+            }
+            @if (news.Count > _limit)
+            {
+                <button type="button" class="btn" @onclick="() => _limit += 10">前のニュースを見る</button>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>予想の成績</h2>
+            @if (market.PredictionCount == 0)
+            {
+                <p>ニュースを読んで、次の日の動きを予想してみましょう。結果がここに残ります。</p>
+            }
+            else
+            {
+                <p><b class="big num">@((100.0 * market.PredictionHits / market.PredictionCount).ToString("0"))%</b>（@(market.PredictionCount)回中@(market.PredictionHits)回当たり）</p>
+                <p class="note">ニュースの向きが分かっても、市場全体の動きやほかの材料で外れることがあります。当て続けるのがどれほど難しいかを確かめてください。</p>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>これからの予定</h2>
+            <ul class="events">
+                @foreach (var e in MarketEngine.Upcoming(game.Today, 15))
+                {
+                    <li>
+                        <span class="num">@Show.Day(e.Date)</span>
+                        <span><a href="stocks/list/@e.Company.Code">@e.Company.Name</a> @EventName(e)</span>
+                    </li>
+                }
+            </ul>
+            <p class="note">3週間先までの、決算と配当の予定です。配当を受け取るには、権利付き最終日の取引が終わったときに株を持っている必要があります。</p>
+        </section>
+    </div>
+}
+
+@code {
+    private const int FirstLimit = 6;
+    private static readonly (string, string)[] Filters = [("all", "すべて"), ("favorite", "お気に入り"), ("economy", "市場全体")];
+
+    private string _filter = "all";
+    private int _limit = FirstLimit;
+
+    private IEnumerable<NewsItem> Filtered(StocksGame game) => game.Market.News
+        .Where(n => n.Body.Length > 0 && n.Date >= StocksGame.FirstDay.AddDays(-14))
+        .Where(n => _filter switch
+        {
+            "favorite" => n.Code is not null && game.Favorites.Contains(n.Code),
+            "economy" => n.Code is null,
+            _ => true,
+        })
+        .Reverse();
+
+    private static string Mood(double change)
+    {
+        var size = Math.Abs(change);
+        var isUp = change > 0;
+        if (size >= 0.025)
+        {
+            return isUp ? "急騰" : "急落";
+        }
+
+        if (size >= 0.01)
+        {
+            return isUp ? "大きく上昇" : "大きく下落";
+        }
+
+        return size >= 0.003 ? (isUp ? "上昇" : "下落") : "小動き";
+    }
+
+    private static string Breadth(MarketState market, int rising)
+    {
+        var share = (double)rising / market.Stocks.Count;
+        if (Math.Abs(market.IndexChange) <= 0.003)
+        {
+            return $"値上がりは{rising}社、それ以外は{market.Stocks.Count - rising}社でした。";
+        }
+
+        if (market.IndexChange > 0 && share <= 0.45)
+        {
+            return "指数は上がりましたが、上がった会社は半分もありません。一部の大きな会社が押し上げた日です。";
+        }
+
+        if (market.IndexChange <= 0 && share >= 0.55)
+        {
+            return "指数は下がりましたが、上がった会社のほうが多い日でした。一部の大きな会社が下げた日です。";
+        }
+
+        return "指数と多くの会社が、同じ向きに動いた日です。";
+    }
+
+    private static string EventName(MarketEvent e) => e.Kind switch
+    {
+        EventKind.Earnings => "決算の発表（夜）",
+        EventKind.LastCumDividend => $"配当の権利付き最終日（1株{e.Company.DividendPerTime}円）",
+        _ => "配当落ち日",
+    };
+}
