@@ -1,0 +1,34 @@
+@* 今の状況を質問文にして、コピーするボタン。外部への通信はしない *@
+@inject BrowserService Browser
+
+<section class="panel">
+    <h2>Claudeで詳しく聞く</h2>
+    <p>@Lead</p>
+    <div><button type="button" class="btn" @onclick="CopyAsync">質問文をコピー</button></div>
+    @if (_text is not null)
+    {
+        <p role="status">@(_copied ? "コピーしました。Claudeアプリを開き、入力欄に貼り付けて送ってください。" : "自動でコピーできませんでした。下の文章を長押しして、すべて選んでコピーしてください。")</p>
+        <details open="@(!_copied)">
+            <summary>質問文を見る</summary>
+            <textarea class="text-input" readonly rows="10" aria-label="質問文">@_text</textarea>
+        </details>
+        <p class="note">AIの答えは間違っていることがあります。質問文に入るのは、架空の市場のデータと練習の記録（自分で書いたメモを含む）だけです。</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Lead { get; set; } = "";
+
+    /// <summary>質問文を作る処理。ボタンを押したときの状況で作る。</summary>
+    [Parameter, EditorRequired] public Func<string> Build { get; set; } = null!;
+
+    private string? _text;
+    private bool _copied;
+
+    private async Task CopyAsync()
+    {
+        var text = Build();
+        _copied = await Browser.CopyTextAsync(text);
+        _text = text;
+    }
+}

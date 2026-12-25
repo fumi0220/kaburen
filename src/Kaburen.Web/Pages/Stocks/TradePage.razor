@@ -181,6 +181,7 @@
                 <button type="button" class="btn btn-primary" @onclick="PlaceAsync">発注</button>
                 <button type="button" class="btn" @onclick="() => _step = Step.Input">戻る</button>
             </div>
+            <AskClaude Lead="発注する前に、この注文の判断について聞けます。" Build="() => QuestionText.ForStock(game, company.Code, _order)" />
         }
         else
         {

@@ -58,6 +58,8 @@
 
         <CoachPanel Title="コーチのチェック" Comments="RuleCoach.ForStock(game, company.Code)" />
 
+        <AskClaude Lead="この会社の情報・株価・ニュースを、質問文にまとめます。" Build="() => QuestionText.ForStock(game, company.Code)" @key="company.Code" />
+
         <section class="panel">
             <h2>会社の情報</h2>
             <p>@company.Business</p>
@@ -76,10 +78,7 @@
                 <div><dt>1株あたりの年間利益</dt><dd>@Show.Number(stock.Eps, 1)円</dd></div>
                 <div><dt>これまでの安値と高値</dt><dd>@stats.Low.ToString("#,0")〜@Show.Price(stats.High)</dd></div>
             </dl>
-            @if (Peers(game, company) is { Per: { } peerPer } peer)
-            {
-                <p class="note">同じ業種の@(peer.Name)のPERは@(Show.Number(peerPer, 1))倍です。PERは、同じ業種どうしで比べます。</p>
-            }
+            <p class="note">同じ業種のPER：@string.Join("、", Peers(game, company))。PERは、同じ業種どうしで比べます。</p>
         </section>
 
         <section class="panel">
@@ -129,11 +128,11 @@ else
 
     protected override Task OnParametersSetAsync() => State.MarkCompanyOpenedAsync();
 
-    private static (string Name, double? Per)? Peers(StocksGame game, Company company)
-    {
-        var peer = Companies.All.FirstOrDefault(c => c.SectorId == company.SectorId && c.Code != company.Code);
-        return peer is null || game.Market.Find(peer.Code) is not { } stock ? null : (peer.Name, StockStats.Of(stock, peer).Per);
-    }
+    private static IEnumerable<string> Peers(StocksGame game, Company company) =>
+        from peer in Companies.All
+        where peer.SectorId == company.SectorId && peer.Code != company.Code
+        let per = StockStats.Of(game.Market.Find(peer.Code)!, peer).Per
+        select peer.Name + (per is { } value ? $" {Show.Number(value, 1)}倍" : " 赤字");
 
     private static IEnumerable<(string, double)> Swings(StocksGame game, Company company, StockStats stats)
     {

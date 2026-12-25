@@ -35,6 +35,10 @@ public sealed class BrowserService(IJSRuntime js) : IKeyValueStore, IAsyncDispos
     public async Task<string> SaveFileAsync(string name, string text) =>
         await (await ModuleAsync()).InvokeAsync<string>("saveFile", name, text);
 
+    /// <summary>文字をコピーする。ブラウザに断られたら false。</summary>
+    public async Task<bool> CopyTextAsync(string text) =>
+        await (await ModuleAsync()).InvokeAsync<bool>("copyText", text);
+
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)

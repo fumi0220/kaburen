@@ -48,3 +48,13 @@ export async function saveFile(name, text) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return "downloaded";
 }
+
+// ----- 文字をコピーする。できなかったときは false を返す -----
+export async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
+}

@@ -31,6 +31,8 @@
 
         <CoachPanel Title="コーチの振り返り" Comments="RuleCoach.ForReview(game)" />
 
+        <AskClaude Lead="成績と最近の取引を、質問文にまとめます。" Build="() => QuestionText.ForReview(game)" />
+
         <section class="panel">
             <h2>買った理由ごとの成績</h2>
             @if (p.Reasons.Count == 0)
