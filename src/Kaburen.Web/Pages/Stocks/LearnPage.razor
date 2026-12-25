@@ -6,10 +6,59 @@
 {
     <div class="stack">
         <h1>学ぶ</h1>
-        <MissionPanel Game="game" />
-        <section class="panel">
-            <h2>レッスンと用語集</h2>
-            <p>準備中です。</p>
-        </section>
+        <div class="segment" role="group" aria-label="学ぶ内容">
+            @foreach (var (value, label) in Tabs)
+            {
+                <button type="button" aria-pressed="@(_tab == value ? "true" : "false")" @onclick="() => _tab = value">@label</button>
+            }
+        </div>
+
+        @if (_tab == "lessons")
+        {
+            <section class="panel">
+                <h2>レッスン（@LessonTexts.All.Count(l => State.Lessons.Completed.Contains(l.Id)) / @LessonTexts.All.Count 修了）</h2>
+                <ol class="lessons">
+                    @foreach (var (lesson, index) in LessonTexts.All.Select((l, i) => (l, i)))
+                    {
+                        <li>
+                            <a href="stocks/learn/@lesson.Id">
+                                <span class="number num">@(index + 1)</span>
+                                <span>@lesson.Title</span>
+                                <span class="state">@(State.Lessons.Completed.Contains(lesson.Id) ? "✅ 修了" : "")</span>
+                            </a>
+                        </li>
+                    }
+                </ol>
+                <p class="note">確認問題にすべて正解すると修了です。「最初からやり直す」を押しても、レッスンの進み具合は残ります。</p>
+            </section>
+        }
+        else if (_tab == "missions")
+        {
+            <MissionPanel Game="game" />
+        }
+        else
+        {
+            var terms = Glossary.Search(_query).ToList();
+            <section class="panel">
+                <h2>用語集（@(terms.Count)語）</h2>
+                <input class="text-input" type="search" placeholder="言葉や読みがなで探す" aria-label="言葉や読みがなで探す" @bind="_query" @bind:event="oninput" />
+                @if (terms.Count == 0)
+                {
+                    <p>見つかりませんでした。短い言葉や、ひらがなで試してください。</p>
+                }
+                <dl class="terms">
+                    @foreach (var term in terms)
+                    {
+                        <div><dt>@term.Name</dt><dd>@term.Meaning</dd></div>
+                    }
+                </dl>
+            </section>
+        }
     </div>
+}
+
+@code {
+    private static readonly (string, string)[] Tabs = [("lessons", "レッスン"), ("missions", "ミッション"), ("terms", "用語集")];
+
+    private string _tab = "lessons", _query = "";
 }

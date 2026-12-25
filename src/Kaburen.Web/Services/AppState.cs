@@ -2,6 +2,7 @@ using System.Text.Json;
 using Kaburen.Core.Common.Persistence;
 using Kaburen.Core.Common.Products;
 using Kaburen.Core.Stocks;
+using Kaburen.Core.Stocks.Lessons;
 using Kaburen.Core.Stocks.Market;
 using Kaburen.Core.Stocks.Missions;
 using Kaburen.Core.Stocks.Trading;
@@ -30,6 +31,9 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
     /// <summary>株式版のゲーム。まだ始めていないときは null。</summary>
     public StocksGame? Stocks { get; private set; }
 
+    /// <summary>レッスンの進み具合。ゲームをやり直しても残る。</summary>
+    public LessonProgress Lessons { get; private set; } = new();
+
     /// <summary>今達成したばかりのミッション。</summary>
     public IReadOnlyList<Mission> NewMissions { get; private set; } = [];
 
@@ -51,6 +55,8 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
                 }
 
                 Product = catalog.FindAvailableOrDefault(Settings.ProductId);
+
+                Lessons = await saveData.LoadAsync(LessonProgress.Key, LessonJsonContext.Default.LessonProgress) ?? new();
 
                 var game = await saveData.LoadAsync(StocksModule.GameKey, StocksJsonContext.Default.StocksGame);
                 Stocks = game?.IsValid() == true ? game : null;
@@ -172,6 +178,19 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
         }
     }
 
+    /// <summary>レッスンの確認問題にすべて正解したことを記録する。</summary>
+    public async Task CompleteLessonAsync(string id)
+    {
+        if (Lessons.Completed.Contains(id))
+        {
+            return;
+        }
+
+        Lessons.Completed.Add(id);
+        await TryStorageAsync(() => saveData.SaveAsync(LessonProgress.Key, Lessons, LessonJsonContext.Default.LessonProgress));
+        Changed?.Invoke();
+    }
+
     /// <summary>会社の画面を開いたことを記録する。</summary>
     public async Task MarkCompanyOpenedAsync()
     {
@@ -245,7 +264,9 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
                 (!file.Data.TryGetValue(StocksModule.GameKey, out var game)
                     || JsonSerializer.Deserialize(game, StocksJsonContext.Default.StocksGame)?.IsValid() == true)
                 && (!file.Data.TryGetValue(AppSettings.Key, out var settings)
-                    || JsonSerializer.Deserialize(settings, WebJsonContext.Default.AppSettings) is not null);
+                    || JsonSerializer.Deserialize(settings, WebJsonContext.Default.AppSettings) is not null)
+                && (!file.Data.TryGetValue(LessonProgress.Key, out var lessons)
+                    || JsonSerializer.Deserialize(lessons, LessonJsonContext.Default.LessonProgress)?.Completed is not null);
             return isValid ? (file, null) : Broken();
         }
         catch (JsonException)

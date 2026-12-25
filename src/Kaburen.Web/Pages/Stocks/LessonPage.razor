@@ -1,0 +1,104 @@
+@page "/stocks/learn/{Id}"
+@inherits GamePage
+
+@if (Index < 0)
+{
+    <div class="stack"><h1>レッスンが見つかりません</h1><div><a href="stocks/learn">学ぶに戻る</a></div></div>
+}
+else
+{
+    var lesson = LessonTexts.All[Index];
+    var isDone = State.Lessons.Completed.Contains(lesson.Id);
+    <PageTitle>@lesson.Title | かぶレン</PageTitle>
+    <div class="stack lesson">
+        <a class="back" href="stocks/learn">レッスンの一覧に戻る</a>
+        <h1>@(Index + 1). @lesson.Title</h1>
+        @foreach (var part in lesson.Sections)
+        {
+            <section>
+                <h2>@part.Heading</h2>
+                @foreach (var paragraph in part.Paragraphs)
+                {
+                    <p>@paragraph</p>
+                }
+                @if (part.ShowCandle)
+                {
+                    <CandleGuide />
+                }
+            </section>
+        }
+
+        <section class="panel">
+            <h2>確認問題（@(lesson.Questions.Count)問）</h2>
+            @foreach (var (question, number) in lesson.Questions.Select((q, i) => (q, i)))
+            {
+                var chosen = _answers.TryGetValue(number, out var c) ? c : -1;
+                <div class="question">
+                    <p id="q@(number)"><b>@(number + 1). @question.Text</b></p>
+                    <div class="options" role="group" aria-labelledby="q@(number)">
+                        @foreach (var (option, i) in question.Options.Select((o, i) => (o, i)))
+                        {
+                            <button type="button" class="btn" aria-pressed="@(chosen == i ? "true" : "false")" @onclick="() => AnswerAsync(lesson, number, i)">@option</button>
+                        }
+                    </div>
+                    @if (chosen >= 0)
+                    {
+                        <p class="@(chosen == question.Answer ? "right" : "wrong")" role="status">
+                            <b>@(chosen == question.Answer ? "正解です。" : "もう一度考えてみましょう。")</b>@(chosen == question.Answer ? question.Explanation : "")
+                        </p>
+                    }
+                </div>
+            }
+        </section>
+
+        @if (isDone)
+        {
+            <section class="panel" role="status">
+                <h2>✅ このレッスンは修了です</h2>
+                <div class="btn-row">
+                    <a class="btn link-btn" href="@lesson.TryPath">@lesson.TryText</a>
+                    @if (Index + 1 < LessonTexts.All.Count)
+                    {
+                        <a class="btn btn-primary link-btn" href="stocks/learn/@LessonTexts.All[Index + 1].Id">次のレッスンへ</a>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Inject] private BrowserService Browser { get; set; } = null!;
+
+    private readonly Dictionary<int, int> _answers = [];
+    private string _shownId = "";
+
+    private int Index => LessonTexts.All.ToList().FindIndex(l => l.Id == Id);
+
+    protected override void OnParametersSet()
+    {
+        if (_shownId != Id)
+        {
+            _answers.Clear();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shownId != Id)
+        {
+            _shownId = Id;
+            await Browser.ScrollToTopAsync();
+        }
+    }
+
+    private async Task AnswerAsync(Lesson lesson, int number, int option)
+    {
+        _answers[number] = option;
+        if (lesson.Questions.Select((q, i) => _answers.TryGetValue(i, out var a) && a == q.Answer).All(ok => ok))
+        {
+            await State.CompleteLessonAsync(lesson.Id);
+        }
+    }
+}

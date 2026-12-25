@@ -1,0 +1,12 @@
+@* ローソク足の見方の図 *@
+<svg viewBox="0 0 340 190" role="img" aria-label="左は始値より終値が高い日、右は始値より終値が低い日のローソク足。上の端が高値、下の端が安値、太い部分が始値から終値まで。">
+    <g stroke-width="3">
+        <path d="M95 14V160" stroke="var(--up)" /><rect x="76" y="46" width="38" height="78" fill="var(--up)" />
+        <path d="M250 14V160" stroke="var(--down)" /><rect x="231" y="46" width="38" height="78" fill="var(--down)" />
+    </g>
+    <g fill="currentColor" font-size="14">
+        <text x="104" y="22">高値</text><text x="68" y="51" text-anchor="end">終値</text><text x="68" y="129" text-anchor="end">始値</text><text x="104" y="162">安値</text>
+        <text x="259" y="22">高値</text><text x="223" y="51" text-anchor="end">始値</text><text x="223" y="129" text-anchor="end">終値</text><text x="259" y="162">安値</text>
+        <text x="95" y="184" text-anchor="middle">上がった日</text><text x="250" y="184" text-anchor="middle">下がった日</text>
+    </g>
+</svg>
