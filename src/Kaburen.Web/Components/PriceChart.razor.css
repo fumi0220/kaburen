@@ -22,3 +22,8 @@ path { fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
 .key5::before { background: light-dark(#b8690a, #ffb454); }
 .key25::before { background: light-dark(#5b4bb0, #b9a6ff); }
 .legend .keymark::before { width: 7px; height: 7px; border-radius: 50%; background: var(--text); }
+.average { stroke: var(--text); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.average-label { position: absolute; left: 0; transform: translateY(-105%); padding: 0 4px; border-radius: 3px; background: var(--surface); font-size: 0.75rem; line-height: 1.4; pointer-events: none; }
+.trade { position: absolute; transform: translate(-50%, 4px); padding: 0 3px; border-radius: 3px; color: var(--surface); font-size: 0.6875rem; font-weight: 700; line-height: 1.4; pointer-events: none; }
+.trade.buy { background: var(--up); }
+.trade.sell { background: var(--down); transform: translate(-50%, calc(-100% - 4px)); }

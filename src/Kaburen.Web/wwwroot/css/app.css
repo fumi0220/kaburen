@@ -61,6 +61,8 @@ a { color: var(--accent); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
 
+.link-btn { display: inline-grid; place-items: center; text-decoration: none; }
+
 .btn-row { display: flex; flex-wrap: wrap; gap: 0.625rem; }
 
 /* 16px 未満にすると、iPhoneで入力するときに画面が拡大される */
@@ -110,6 +112,13 @@ a { color: var(--accent); }
 .segment button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 .back { display: inline-flex; align-items: center; min-height: 44px; }
+
+.warning { padding: 0.625rem 0.75rem; border-left: 4px solid light-dark(#b8690a, #ffb454); background: var(--surface-2); }
+
+/* 項目名と値を左右に並べる表 */
+.pairs { display: grid; grid-template-columns: auto 1fr; gap: 0.375rem 1rem; margin: 0; }
+.pairs dt { color: var(--text-sub); }
+.pairs dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 
 /* ----- 起動中の表示 ----- */
 .loading { display: grid; justify-items: center; gap: 0.75rem; padding-top: 30vh; }

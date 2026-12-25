@@ -24,6 +24,9 @@ public sealed class BrowserService(IJSRuntime js) : IKeyValueStore, IAsyncDispos
     public async Task ApplyThemeAsync(string theme) =>
         await (await ModuleAsync()).InvokeVoidAsync("applyTheme", theme);
 
+    public async Task ScrollToTopAsync() =>
+        await (await ModuleAsync()).InvokeVoidAsync("scrollToTop");
+
     /// <summary>触れた場所が、部品の左端から何割の位置かを返す。</summary>
     public async Task<double> RelativeXAsync(ElementReference element, double clientX) =>
         await (await ModuleAsync()).InvokeAsync<double>("relativeX", element, clientX);

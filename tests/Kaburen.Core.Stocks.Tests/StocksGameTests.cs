@@ -71,7 +71,7 @@ public class StocksGameTests
             [StocksModule.GameKey] = """{"initialFunds":300000,"cash":300000,"today":"2027-01-11","randomState":123}""",
         };
 
-        StocksSaveFormat.Migrations.Single().Apply(data);
+        Migrate(data);
         var game = JsonSerializer.Deserialize(data[StocksModule.GameKey], StocksJsonContext.Default.StocksGame)!;
 
         Assert.True(game.IsValid());
@@ -83,8 +83,16 @@ public class StocksGameTests
     public void 版1の壊れたデータは変更しない()
     {
         var data = new Dictionary<string, string> { [StocksModule.GameKey] = "{x" };
-        StocksSaveFormat.Migrations.Single().Apply(data);
+        Migrate(data);
         Assert.Equal("{x", data[StocksModule.GameKey]);
+    }
+
+    private static void Migrate(IDictionary<string, string> data)
+    {
+        foreach (var migration in StocksSaveFormat.Migrations.OrderBy(m => m.FromVersion))
+        {
+            migration.Apply(data);
+        }
     }
 
     [Fact]

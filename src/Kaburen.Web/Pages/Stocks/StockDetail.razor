@@ -5,6 +5,7 @@
 {
     var sector = Companies.SectorOf(company);
     var stats = StockStats.Of(stock, company);
+    var holdings = game.Trading.Holdings.Where(h => h.Code == company.Code).ToList();
     var isFavorite = game.Favorites.Contains(company.Code);
     <PageTitle>@company.Name | かぶレン</PageTitle>
     <div class="stack">
@@ -23,11 +24,22 @@
         {
             <p class="note">今日は配当落ち日です。変化は、昨日の終値から配当@(company.DividendPerTime)円を引いた値段と比べています。</p>
         }
-        <div>
+        <div class="btn-row">
+            <a class="btn btn-primary link-btn" href="stocks/trade/@company.Code">取引</a>
             <button type="button" class="btn" aria-pressed="@(isFavorite ? "true" : "false")" @onclick="() => State.ToggleFavoriteAsync(company.Code)">
                 @(isFavorite ? "お気に入りから外す" : "お気に入りに入れる")
             </button>
         </div>
+        @if (holdings.Count > 0)
+        {
+            <section class="panel">
+                <h2>保有中の株</h2>
+                @foreach (var h in holdings)
+                {
+                    <HoldingRow Holding="h" ShowName="false" @key="h.Account" />
+                }
+            </section>
+        }
 
         <section class="panel">
             <div class="row">
@@ -39,7 +51,9 @@
                     }
                 </div>
             </div>
-            <PriceChart Market="game.Market" Stock="stock" Days="_days" />
+            <PriceChart Market="game.Market" Stock="stock" Days="_days"
+                        AveragePrice="holdings.Count > 0 ? (double)holdings.Sum(h => h.Cost) / holdings.Sum(h => h.Shares) : null"
+                        Trades="game.Trading.Trades.Where(t => t.Code == company.Code)" />
         </section>
 
         <section class="panel">

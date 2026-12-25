@@ -1,0 +1,36 @@
+@* 注文の期間（当日中・今週中・期間指定） *@
+<div class="stack">
+    <div class="segment" role="group" aria-label="期間">
+        <button type="button" aria-pressed="@(_mode == "day" ? "true" : "false")" @onclick='() => SelectAsync("day", TradingDesk.ValidForDay(Today))'>当日中</button>
+        <button type="button" aria-pressed="@(_mode == "week" ? "true" : "false")" @onclick='() => SelectAsync("week", TradingDesk.ValidForWeek(Today))'>今週中</button>
+        <button type="button" aria-pressed="@(_mode == "date" ? "true" : "false")" @onclick='() => SelectAsync("date", Value)'>期間指定</button>
+    </div>
+    @if (_mode == "date")
+    {
+        <select class="text-input" aria-label="有効期限の日" value="@Value.ToString("yyyy-MM-dd")" @onchange="e => ValueChanged.InvokeAsync(DateOnly.Parse(e.Value!.ToString()!, System.Globalization.CultureInfo.InvariantCulture))">
+            @for (var i = 1; i <= TradingDesk.MaxOrderDays; i++)
+            {
+                var day = Kaburen.Core.Common.Calendar.BusinessCalendar.AddBusinessDays(Today, i);
+                <option value="@day.ToString("yyyy-MM-dd")">@Show.Day(day)まで</option>
+            }
+        </select>
+    }
+    <p class="note">@(Show.Day(Value))の取引まで有効です。</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter] public DateOnly Value { get; set; }
+    [Parameter] public EventCallback<DateOnly> ValueChanged { get; set; }
+
+    private string _mode = "day";
+
+    protected override void OnInitialized() =>
+        _mode = Value == TradingDesk.ValidForDay(Today) ? "day" : Value == TradingDesk.ValidForWeek(Today) ? "week" : "date";
+
+    private Task SelectAsync(string mode, DateOnly value)
+    {
+        _mode = mode;
+        return ValueChanged.InvokeAsync(value);
+    }
+}

@@ -1,32 +1,69 @@
 @page "/stocks/account"
-@implements IDisposable
-@inject AppState State
+@inherits GamePage
 
 <PageTitle>口座管理 | かぶレン</PageTitle>
-<div class="stack">
-    <h1>口座管理</h1>
-    @if (State.Stocks is { } game)
-    {
+@if (State.Stocks is { } game)
+{
+    var trading = game.Trading;
+    var total = TradingDesk.TotalAssets(game);
+    var profit = total - game.InitialFunds;
+    var waiting = trading.Dividends.Where(d => !d.IsPaid).ToList();
+    <div class="stack">
+        <h1>口座管理</h1>
         <section class="panel">
-            <h2>資金</h2>
-            <dl class="figures">
-                <dt>買付余力（現金）</dt>
-                <dd>@YenFormat.Full(game.Cash)</dd>
-                <dt>初期資金</dt>
-                <dd>@YenFormat.Full(game.InitialFunds)</dd>
+            <h2>総資産</h2>
+            <p class="total num"><b>@YenFormat.Full(total)</b> <span class="@Show.Color(profit)">@Show.Difference(profit)（@Show.Percent((double)profit / game.InitialFunds)）</span></p>
+            <dl class="pairs num">
+                <dt>保有証券の金額</dt><dd>@YenFormat.Full(TradingDesk.HoldingsValue(game))</dd>
+                <dt>現金</dt><dd>@YenFormat.Full(game.Cash)</dd>
+                <dt>注文で押さえている金額</dt><dd>@YenFormat.Full(TradingDesk.ReservedCash(game))</dd>
+                <dt><b>買付余力</b></dt><dd><b>@YenFormat.Full(TradingDesk.BuyingPower(game))</b></dd>
+                <dt>初期資金</dt><dd>@YenFormat.Full(game.InitialFunds)</dd>
             </dl>
         </section>
-    }
-    <section class="panel">
-        <h2>保有証券は準備中です</h2>
-        <p>持っている株、総資産、前日の取引結果を表示します。</p>
-    </section>
-</div>
 
-@code {
-    protected override void OnInitialized() => State.Changed += OnChanged;
+        <section class="panel">
+            <h2>保有証券</h2>
+            @if (trading.Holdings.Count == 0)
+            {
+                <p>持っている株はありません。<a href="stocks/list">銘柄</a>から会社を選び、「取引」で買えます。</p>
+            }
+            @foreach (var holding in trading.Holdings.OrderByDescending(h => TradingDesk.ValueOf(game, h)))
+            {
+                <HoldingRow Holding="holding" @key="(holding.Code, holding.Account)" />
+            }
+        </section>
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+        <section class="panel">
+            <h2>今日の取引の結果</h2>
+            @if (trading.Results.Count == 0)
+            {
+                <p>今日は、約定や失効した注文はありませんでした。</p>
+            }
+            else
+            {
+                <ul class="results">
+                    @foreach (var result in trading.Results)
+                    {
+                        <li>@result</li>
+                    }
+                </ul>
+            }
+        </section>
 
-    public void Dispose() => State.Changed -= OnChanged;
+        <section class="panel">
+            <h2>配当と税金</h2>
+            <dl class="pairs num">
+                <dt>受け取った配当（税引き後）</dt><dd>@YenFormat.Full(trading.Dividends.Where(d => d.IsPaid).Sum(d => d.Net))</dd>
+                <dt>これから入金される配当</dt><dd>@YenFormat.Full(waiting.Sum(d => d.Net))</dd>
+                <dt>@(game.Today.Year)年の売却益にかかった税金</dt><dd>@YenFormat.Full(trading.Taxes.Where(t => t.Year == game.Today.Year).Sum(t => t.Tax))</dd>
+                <dt>@(game.Today.Year)年にNISAで買った金額</dt><dd>@YenFormat.Full(trading.NisaYear == game.Today.Year ? trading.NisaUsed : 0) / @YenFormat.Short(TradingDesk.NisaYearlyLimit)</dd>
+            </dl>
+            @foreach (var d in waiting)
+            {
+                <p class="note num">@(Companies.Get(d.Code).Name)：@YenFormat.Full(d.Net)（@(Show.Day(d.PayOn))に入金の予定）</p>
+            }
+            <p class="note">利益が出たときは20.315%の税金を引き、同じ年に損が出たら、引きすぎた分を戻します。日付や税金のしくみは、練習用に簡単にしています。</p>
+        </section>
+    </div>
 }

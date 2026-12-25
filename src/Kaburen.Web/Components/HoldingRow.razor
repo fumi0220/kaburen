@@ -1,0 +1,32 @@
+@* 保有中の株1件：評価額と含み損益、売るためのリンク *@
+@inject AppState State
+
+@if (State.Stocks is { } game && game.Market.Find(Holding.Code) is { } stock)
+{
+    var value = TradingDesk.ValueOf(game, Holding);
+    var profit = value - Holding.Cost;
+    <div class="holding">
+        <div class="row">
+            <span>
+                @if (ShowName)
+                {
+                    <a href="stocks/list/@Holding.Code"><b>@Companies.Get(Holding.Code).Name</b></a>
+                }
+                <span class="note"> @Holding.Shares.ToString("#,0")株・@TradingDesk.NameOf(Holding.Account)</span>
+            </span>
+            <b class="num @Show.Color(profit)">@Show.Difference(profit)（@Show.Percent((double)profit / Holding.Cost, 1)）</b>
+        </div>
+        <dl class="pairs num">
+            <dt>取得単価 → 今の株価</dt>
+            <dd>@Show.Number(Holding.AveragePrice, 1)円 → @Show.Price(stock.Last)</dd>
+            <dt>今の金額</dt>
+            <dd>@Show.Price(value)（総資産の@(((double)value / TradingDesk.TotalAssets(game) * 100).ToString("0"))%）</dd>
+        </dl>
+        <div><a class="btn link-btn" href="stocks/trade/@Holding.Code?side=sell&account=@Holding.Account">現物売</a></div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Holding Holding { get; set; } = null!;
+    [Parameter] public bool ShowName { get; set; } = true;
+}

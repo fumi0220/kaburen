@@ -1,0 +1,388 @@
+@page "/stocks/trade/{Code}"
+@inherits GamePage
+@inject BrowserService Browser
+
+@if (State.Stocks is { } game && Companies.Find(Code) is { } company && game.Market.Find(company.Code) is { } stock)
+{
+    <PageTitle>@(company.Name)の取引 | かぶレン</PageTitle>
+    <div class="stack narrow">
+        <a class="back" href="stocks/list/@company.Code">@(company.Name)に戻る</a>
+        <section class="row">
+            <h1>@(_step switch { Step.Confirm => "注文の確認", Step.Done => "注文を受け付けました", _ => $"{company.Name}の取引" })</h1>
+            <span class="num">@Show.Price(stock.Last) <span class="@Show.Color(stock.Change)">@Show.Percent(stock.Change)</span></span>
+        </section>
+
+        @if (_step == Step.Choose)
+        {
+            <p>どちらの取引をしますか？</p>
+            <div class="sides">
+                <button type="button" class="btn buy" @onclick="() => Begin(OrderSide.Buy)">現物買</button>
+                <button type="button" class="btn sell" disabled="@(!game.Trading.Holdings.Any(h => h.Code == company.Code))" @onclick="() => Begin(OrderSide.Sell)">現物売</button>
+            </div>
+            @if (!game.Trading.Holdings.Any(h => h.Code == company.Code))
+            {
+                <p class="note">この会社の株を持っていないため、現物売は選べません。</p>
+            }
+        }
+        else if (_step == Step.Input)
+        {
+            var range = TradingDesk.NextRange(game, company.Code);
+            var error = TradingDesk.Validate(game, _order);
+            <p><b class="@(IsBuy ? "up" : "down")">@TradingDesk.NameOf(_order.Side)</b></p>
+
+            <section class="panel">
+                <label for="shares"><b>株数</b></label>
+                <Stepper Id="shares" Label="株数" Unit="株" Value="_order.Shares" ValueChanged="SetShares" Step="StepShares" />
+                <p class="note">100株単位か、1〜99株（単元未満株）で注文できます。</p>
+                @if (IsBuy)
+                {
+                    <div class="segment" role="group" aria-label="株数を選ぶ">
+                        @foreach (var shares in new[] { 1, 10, 100, 200 })
+                        {
+                            <button type="button" aria-pressed="@(_order.Shares == shares ? "true" : "false")" @onclick="() => SetShares(shares)">@(shares)株</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p>売れる株数：<b class="num">@TradingDesk.SellableShares(game, company.Code, _order.Account).ToString("#,0")株</b></p>
+                }
+            </section>
+
+            <section class="panel">
+                <h2>価格</h2>
+                @if (_order.IsOddLot)
+                {
+                    <p>単元未満株は成行だけです。約定するときを選びます。</p>
+                    <div class="segment" role="group" aria-label="約定するとき">
+                        <button type="button" aria-pressed="@(!_order.AtClose ? "true" : "false")" @onclick="() => _order.AtClose = false">次の営業日の始値</button>
+                        <button type="button" aria-pressed="@(_order.AtClose ? "true" : "false")" @onclick="() => (_order.AtClose, _order.SellSameDay) = (true, false)">次の営業日の終値</button>
+                    </div>
+                    @if (_order.AtClose)
+                    {
+                        <p class="note">実際の証券会社では、終値で売買する注文は当日の昼ごろに出します。このアプリでは前の夜に予約できます。</p>
+                    }
+                    @if (IsBuy && !_order.AtClose)
+                    {
+                        <label class="check"><input type="checkbox" @bind="_order.SellSameDay" /> 買えたら、同じ日の終値で売る</label>
+                    }
+                }
+                else
+                {
+                    <div class="segment" role="group" aria-label="注文の種類">
+                        @foreach (var type in new[] { OrderType.Limit, OrderType.Market, OrderType.Stop })
+                        {
+                            <button type="button" aria-pressed="@(_order.Type == type ? "true" : "false")" @onclick="() => SetType(type)">@TradingDesk.NameOf(type)</button>
+                        }
+                    </div>
+                    <p class="note">@TypeNote</p>
+                    @if (_order.Type != OrderType.Market)
+                    {
+                        <label for="price">@(_order.Type == OrderType.Limit ? "指値の値段" : "逆指値の値段")</label>
+                        <Stepper Id="price" Label="値段" Unit="円" @bind-Value="_order.Price" Step="StepPrice" />
+                    }
+                }
+                <p class="note num">次の営業日に動ける範囲：@range.Low.ToString("#,0")円〜@Show.Price(range.High)</p>
+                @if (IsOutOfRange(range))
+                {
+                    <p class="warning">この値段は次の営業日に動ける範囲の外なので、明日は約定しません。</p>
+                }
+            </section>
+
+            @if (_order.Type != OrderType.Market)
+            {
+                <section class="panel">
+                    <h2>期間</h2>
+                    <PeriodPicker Today="game.Today" @bind-Value="_order.ValidUntil" />
+                </section>
+            }
+
+            <section class="panel">
+                <h2>預り区分</h2>
+                <div class="segment" role="group" aria-label="預り区分">
+                    @foreach (var account in Enum.GetValues<AccountType>())
+                    {
+                        <button type="button" aria-pressed="@(_order.Account == account ? "true" : "false")" @onclick="() => _order.Account = account">@TradingDesk.NameOf(account)</button>
+                    }
+                </div>
+                <p class="note">@AccountNote</p>
+            </section>
+
+            @if (IsBuy && !_order.IsOddLot)
+            {
+                <section class="panel">
+                    <h2>損切りの予約</h2>
+                    <div class="segment" role="group" aria-label="損切りの予約">
+                        @foreach (var percent in TradingDesk.StopLossChoices)
+                        {
+                            <button type="button" aria-pressed="@(_order.StopLossPercent == percent ? "true" : "false")" @onclick="() => _order.StopLossPercent = percent">@(percent == 0 ? "しない" : $"{percent}%下")</button>
+                        }
+                    </div>
+                    <p class="note">買えたら、買値から決めた割合だけ下に、売りの逆指値を自動で出します（@(TradingDesk.MaxOrderDays)営業日有効）。</p>
+                </section>
+            }
+
+            <section class="panel">
+                <h2 id="reasons">@(IsBuy ? "買う" : "売る")理由（1つ以上）</h2>
+                <div class="segment" role="group" aria-labelledby="reasons">
+                    @foreach (var reason in IsBuy ? TradingDesk.BuyReasons : TradingDesk.SellReasons)
+                    {
+                        <button type="button" aria-pressed="@(_order.Reasons.Contains(reason) ? "true" : "false")" @onclick="() => ToggleReason(reason)">@reason</button>
+                    }
+                </div>
+                <label for="memo">メモ（任意）</label>
+                <input id="memo" class="text-input" maxlength="200" autocomplete="off" @bind="_order.Memo" />
+            </section>
+
+            <section class="panel summary">
+                <OrderAmounts Game="game" Order="_order" />
+                @if (error is not null)
+                {
+                    <p class="error" role="alert">@error</p>
+                }
+                else if (_order.Reasons.Count == 0)
+                {
+                    <p class="note">理由を1つ以上選ぶと、確認に進めます。</p>
+                }
+                <button type="button" class="btn btn-primary" disabled="@(error is not null || _order.Reasons.Count == 0)" @onclick="() => _step = Step.Confirm">確認</button>
+            </section>
+        }
+        else if (_step == Step.Confirm)
+        {
+            <section class="panel">
+                <dl class="pairs num">
+                    <dt>銘柄</dt><dd><b>@company.Name</b>（@company.Code）</dd>
+                    <dt>取引</dt><dd><b class="@(IsBuy ? "up" : "down")">@TradingDesk.NameOf(_order.Side)</b></dd>
+                    <dt>株数</dt><dd class="big">@_order.Shares.ToString("#,0")株</dd>
+                    <dt>価格</dt><dd>@TradingDesk.DescribePrice(_order)</dd>
+                    <dt>期間</dt><dd>@(Show.Day(_order.ValidUntil))まで</dd>
+                    <dt>預り区分</dt><dd>@TradingDesk.NameOf(_order.Account)</dd>
+                    @if (_order.StopLossPercent > 0)
+                    {
+                        <dt>損切りの予約</dt><dd>買値から@(_order.StopLossPercent)%下</dd>
+                    }
+                    @if (_order.SellSameDay)
+                    {
+                        <dt>売る予約</dt><dd>同じ日の終値</dd>
+                    }
+                    <dt>理由</dt><dd>@string.Join("、", _order.Reasons)</dd>
+                </dl>
+            </section>
+            <section class="panel"><OrderAmounts Game="game" Order="_order" /></section>
+            @foreach (var warning in Warnings(game))
+            {
+                <p class="warning">@warning</p>
+            }
+            @if (_error is not null)
+            {
+                <p class="error" role="alert">@_error</p>
+            }
+            <div class="btn-row">
+                <button type="button" class="btn btn-primary" @onclick="PlaceAsync">発注</button>
+                <button type="button" class="btn" @onclick="() => _step = Step.Input">戻る</button>
+            </div>
+        }
+        else
+        {
+            <section class="panel">
+                <p><b>@TradingDesk.NameOf(_order.Side)</b> @company.Name @_order.Shares.ToString("#,0")株（@TradingDesk.DescribePrice(_order)）</p>
+                <p>「次の日へ ▶」を押すと、次の営業日の取引が行われます。</p>
+            </section>
+            <div class="btn-row">
+                <a class="btn link-btn" href="stocks/orders">注文照会で確認する</a>
+                <a class="btn link-btn" href="stocks/list">ほかの銘柄を見る</a>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="stack">
+        <h1>会社が見つかりません</h1>
+        <div><a href="stocks/list">銘柄の一覧に戻る</a></div>
+    </div>
+}
+
+@code {
+    private enum Step { Choose, Input, Confirm, Done }
+
+    [Parameter] public string Code { get; set; } = "";
+    [SupplyParameterFromQuery] public string? Side { get; set; }
+    [SupplyParameterFromQuery] public string? Account { get; set; }
+
+    private Step _step = Step.Choose, _shownStep = Step.Choose;
+    private Order _order = new();
+    private DateOnly _startedOn;
+    private string? _error;
+
+    private bool IsBuy => _order.Side == OrderSide.Buy;
+
+    protected override void OnParametersSet()
+    {
+        if (_step == Step.Choose && Side == "sell" && State.Stocks?.Trading.Holdings.Any(h => h.Code == Code) == true)
+        {
+            Begin(OrderSide.Sell);
+        }
+    }
+
+    protected override bool ShouldRender()
+    {
+        // 入力の途中で日付が進んだら、期間と値段が古くなるため、最初からやり直す
+        if (_step is Step.Input or Step.Confirm && State.Stocks is { } game && game.Today != _startedOn)
+        {
+            Begin(_order.Side);
+        }
+
+        return true;
+    }
+
+    /// <summary>入力・確認・完了の画面が切り替わったら、いちばん上から表示する。</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shownStep != _step)
+        {
+            _shownStep = _step;
+            await Browser.ScrollToTopAsync();
+        }
+    }
+
+    private void Begin(OrderSide side)
+    {
+        if (State.Stocks is not { } game || game.Market.Find(Code) is not { } stock)
+        {
+            return;
+        }
+
+        var holding = game.Trading.Holdings.Where(h => h.Code == Code)
+            .OrderByDescending(h => h.Account.ToString() == Account).FirstOrDefault();
+        if (side == OrderSide.Sell && holding is null)
+        {
+            _step = Step.Choose;
+            return;
+        }
+
+        _startedOn = game.Today;
+        _error = null;
+        _order = new Order { Code = Code, Side = side, ValidUntil = TradingDesk.ValidForDay(game.Today), Price = stock.Last, Type = OrderType.Limit };
+        if (side == OrderSide.Sell)
+        {
+            _order.Account = holding!.Account;
+            var sellable = TradingDesk.SellableShares(game, Code, holding.Account);
+            SetShares(sellable >= TradingDesk.Lot ? sellable / TradingDesk.Lot * TradingDesk.Lot : Math.Max(1, sellable));
+        }
+        else
+        {
+            // 100株を買う資金がなければ、単元未満株から始める
+            SetShares((long)TradingDesk.NextRange(game, Code).High * TradingDesk.Lot <= TradingDesk.BuyingPower(game) ? TradingDesk.Lot : 1);
+        }
+
+        _step = Step.Input;
+    }
+
+    private void SetShares(int shares)
+    {
+        var wasOdd = _order.IsOddLot;
+        _order.Shares = shares;
+        if (_order.IsOddLot && shares > 0)
+        {
+            SetType(OrderType.Market);
+            _order.StopLossPercent = 0;
+        }
+        else if (wasOdd)
+        {
+            (_order.AtClose, _order.SellSameDay) = (false, false);
+            SetType(OrderType.Limit);
+        }
+    }
+
+    private void SetType(OrderType type)
+    {
+        _order.Type = type;
+        if (State.Stocks is not { } game || game.Market.Find(Code) is not { } stock)
+        {
+            return;
+        }
+
+        if (type == OrderType.Market)
+        {
+            _order.ValidUntil = TradingDesk.ValidForDay(game.Today);
+            return;
+        }
+
+        // 逆指値は、売りなら8%下、買いなら3%上を最初の値にする
+        _order.Price = type == OrderType.Limit ? stock.Last : PriceRules.Round(stock.Last * (IsBuy ? 1.03 : 0.92));
+    }
+
+    private int StepShares(int value, int direction) => direction > 0
+        ? value < 99 ? value + 1 : value / TradingDesk.Lot * TradingDesk.Lot + TradingDesk.Lot
+        : value > TradingDesk.Lot ? (value - 1) / TradingDesk.Lot * TradingDesk.Lot : Math.Max(1, value - 1);
+
+    private static int StepPrice(int value, int direction) => direction > 0
+        ? PriceRules.RoundDown(value) + PriceRules.TickSize(value + 1)
+        : PriceRules.RoundDown(Math.Max(1, value - 1));
+
+    private void ToggleReason(string reason)
+    {
+        if (!_order.Reasons.Remove(reason))
+        {
+            _order.Reasons.Add(reason);
+        }
+    }
+
+    private string TypeNote => _order.Type switch
+    {
+        OrderType.Limit => IsBuy ? "決めた値段以下で買います。届かなければ約定しません。" : "決めた値段以上で売ります。届かなければ約定しません。",
+        OrderType.Stop => IsBuy ? "決めた値段まで上がったら買います。上昇の流れに乗るときに使います。"
+            : "決めた値段まで下がったら売ります。損を小さくするために使います。急に下がって始まると、決めた値段より安く売れることがあります。",
+        _ => "値段を決めず、次の営業日の始値で約定します。夜のニュースで、始値が大きく変わることがあります。",
+    };
+
+    private string AccountNote => _order.Account switch
+    {
+        AccountType.Nisa => "利益と配当に税金がかかりません。買えるのは年240万円までで、損をしてもほかの利益と相殺できません。",
+        AccountType.General => "利益と配当に20.315%の税金がかかります。実際には、税金の計算と確定申告を自分で行う口座です。",
+        _ => "利益と配当に20.315%の税金がかかります。証券会社が税金を計算して納める方式（源泉徴収あり）として計算します。",
+    };
+
+    private bool IsOutOfRange((int Low, int High) range) => _order.Type switch
+    {
+        OrderType.Limit => IsBuy ? _order.Price < range.Low : _order.Price > range.High,
+        OrderType.Stop => IsBuy ? _order.Price > range.High : _order.Price < range.Low,
+        _ => false,
+    };
+
+    private IEnumerable<string> Warnings(StocksGame game)
+    {
+        if (_order.Reasons.Contains("なんとなく"))
+        {
+            yield return "理由が「なんとなく」です。理由のない取引は、いつ売るかも決めにくくなります。このまま注文もできます。";
+        }
+
+        if (!IsBuy)
+        {
+            yield break;
+        }
+
+        var held = game.Trading.Holdings.Where(h => h.Code == Code).Sum(h => TradingDesk.ValueOf(game, h));
+        var amount = OrderAmounts.Estimate(game, _order);
+        var share = (double)(held + amount) / TradingDesk.TotalAssets(game);
+        if (share > 0.5)
+        {
+            yield return $"総資産の{share * 100:0}%が、この1社になります。株価が10%下がると、資産が約{YenFormat.Full((held + amount) / 10)}減ります。";
+        }
+
+        if (Companies.Get(Code).IsEarningsDay(TradingDesk.ValidForDay(game.Today)))
+        {
+            yield return "次の営業日の夜に、この会社の決算発表があります。結果しだいで株価が大きく動きます。";
+        }
+    }
+
+    private async Task PlaceAsync()
+    {
+        _error = await State.PlaceOrderAsync(_order);
+        if (_error is null)
+        {
+            _step = Step.Done;
+        }
+    }
+}

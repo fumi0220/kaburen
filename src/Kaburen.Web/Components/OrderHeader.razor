@@ -1,0 +1,9 @@
+<p>
+    <b class="@(Order.Side == OrderSide.Buy ? "up" : "down")">@TradingDesk.NameOf(Order.Side)</b>
+    <a href="stocks/list/@Order.Code">@Companies.Get(Order.Code).Name</a>
+    <span class="num">@Order.Shares.ToString("#,0")株・@TradingDesk.DescribePrice(Order)・@TradingDesk.NameOf(Order.Account)</span>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public Order Order { get; set; } = null!;
+}

@@ -1,3 +1,125 @@
 @page "/stocks/orders"
+@inherits GamePage
 
-<ComingSoon Title="注文照会" Description="出した注文の状態を確認し、訂正や取消をします。" />
+<PageTitle>注文照会 | かぶレン</PageTitle>
+@if (State.Stocks is { } game)
+{
+    var open = game.Trading.OpenOrders.Reverse().ToList();
+    var closed = game.Trading.Orders.Where(o => o.Status != OrderStatus.Open)
+        .Where(o => _filter is null || o.Status == _filter).Reverse().ToList();
+    <div class="stack">
+        <h1>注文照会</h1>
+        <section class="panel">
+            <h2>注文中（@(open.Count)件）</h2>
+            @if (open.Count == 0)
+            {
+                <p>約定を待っている注文はありません。注文は、<a href="stocks/list">銘柄</a>の画面の「取引」から出します。</p>
+            }
+            @foreach (var order in open)
+            {
+                <article class="order" @key="order.Id">
+                    <OrderHeader Order="order" />
+                    <p class="note">@(Show.Day(order.ValidUntil))まで有効@(order.IsAutoStop ? "・自動の損切り" : "")</p>
+                    @if (_editing == order.Id)
+                    {
+                        <div class="panel edit">
+                            <label for="edit-shares">株数</label>
+                            <Stepper Id="edit-shares" Label="株数" Unit="株" @bind-Value="_shares" Step="(v, d) => order.IsOddLot ? v + d : v + d * TradingDesk.Lot" />
+                            @if (order.Type != OrderType.Market)
+                            {
+                                <label for="edit-price">値段</label>
+                                <Stepper Id="edit-price" Label="値段" Unit="円" @bind-Value="_price" Step="(v, d) => PriceRules.Round(v + d * PriceRules.TickSize(Math.Max(1, v)))" />
+                                <PeriodPicker Today="game.Today" @bind-Value="_validUntil" />
+                            }
+                            @if (_error is not null)
+                            {
+                                <p class="error" role="alert">@_error</p>
+                            }
+                            <div class="btn-row">
+                                <button type="button" class="btn btn-primary" @onclick="AmendAsync">この内容に訂正する</button>
+                                <button type="button" class="btn" @onclick="() => _editing = 0">やめる</button>
+                            </div>
+                        </div>
+                    }
+                    else if (_cancelling == order.Id)
+                    {
+                        <div class="btn-row">
+                            <button type="button" class="btn btn-danger" @onclick="() => CancelAsync(order.Id)">この注文を取り消す</button>
+                            <button type="button" class="btn" @onclick="() => _cancelling = 0">やめる</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="btn-row">
+                            <button type="button" class="btn" @onclick="() => Edit(order)">訂正</button>
+                            <button type="button" class="btn" @onclick="() => (_cancelling, _editing) = (order.Id, 0)">取消</button>
+                        </div>
+                    }
+                </article>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>終わった注文</h2>
+            <div class="segment" role="group" aria-label="状態で絞り込む">
+                @foreach (var (status, label) in Filters)
+                {
+                    <button type="button" aria-pressed="@(_filter == status ? "true" : "false")" @onclick="() => _filter = status">@label</button>
+                }
+            </div>
+            @if (closed.Count == 0)
+            {
+                <p>該当する注文はありません。</p>
+            }
+            @foreach (var order in closed.Take(_limit))
+            {
+                <article class="order" @key="order.Id">
+                    <OrderHeader Order="order" />
+                    <p class="note">
+                        @(order.ClosedOn is { } day ? Show.Day(day) : "") @StatusText(order)
+                    </p>
+                </article>
+            }
+            @if (closed.Count > _limit)
+            {
+                <button type="button" class="btn" @onclick="() => _limit += 20">前の注文を見る</button>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly (OrderStatus?, string)[] Filters =
+        [(null, "すべて"), (OrderStatus.Filled, "約定"), (OrderStatus.Cancelled, "取消"), (OrderStatus.Expired, "失効")];
+
+    private OrderStatus? _filter;
+    private int _limit = 20, _editing, _cancelling, _shares, _price;
+    private DateOnly _validUntil;
+    private string? _error;
+
+    private void Edit(Order order) =>
+        (_editing, _cancelling, _shares, _price, _validUntil, _error) = (order.Id, 0, order.Shares, order.Price, order.ValidUntil, null);
+
+    private async Task AmendAsync()
+    {
+        _error = await State.AmendOrderAsync(_editing, _price, _shares, _validUntil);
+        if (_error is null)
+        {
+            _editing = 0;
+        }
+    }
+
+    private async Task CancelAsync(int id)
+    {
+        _cancelling = 0;
+        await State.CancelOrderAsync(id);
+    }
+
+    private static string StatusText(Order order) => order.Status switch
+    {
+        OrderStatus.Filled => $"約定（{order.FilledPrice:#,0}円、{YenFormat.Full((long)order.FilledPrice * order.Shares)}）",
+        OrderStatus.Cancelled => "取消",
+        OrderStatus.Expired => $"失効（{order.Note}）",
+        _ => $"不成立（{order.Note}）",
+    };
+}

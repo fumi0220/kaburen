@@ -5,3 +5,4 @@
 .events { display: grid; margin: 0; padding: 0; list-style: none; }
 .events li { display: grid; grid-template-columns: 6rem 1fr; gap: 0.5rem; padding-block: 0.5rem; border-top: 1px solid var(--line); }
 .events li:first-child { border-top: 0; }
+.results { display: grid; gap: 0.375rem; margin: 0; padding-left: 1.25rem; }

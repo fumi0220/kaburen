@@ -1,0 +1,32 @@
+@* 概算の注文金額と、注文後の買付余力（売りなら見込みの損益） *@
+<dl class="pairs num">
+    <dt>概算の注文金額</dt>
+    <dd class="amount">@YenFormat.Full(Estimate(Game, Order))</dd>
+    @if (Order.Side == OrderSide.Buy)
+    {
+        <dt>注文で押さえる金額</dt>
+        <dd>@YenFormat.Full(TradingDesk.RequiredCash(Game, Order))</dd>
+        <dt>注文後の買付余力</dt>
+        <dd>@YenFormat.Full(TradingDesk.BuyingPower(Game) - TradingDesk.RequiredCash(Game, Order))</dd>
+        @if (Order.StopLossPercent > 0)
+        {
+            <dt>損切りになったときの損失</dt>
+            <dd class="down">約@(YenFormat.Full(Estimate(Game, Order) * Order.StopLossPercent / 100))</dd>
+        }
+    }
+    else if (Game.Trading.Find(Order.Code, Order.Account) is { } holding)
+    {
+        var profit = Estimate(Game, Order) - (long)(holding.AveragePrice * Order.Shares);
+        <dt>見込みの損益（税引き前）</dt>
+        <dd class="@Show.Color(profit)">@Show.Difference(profit)</dd>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public StocksGame Game { get; set; } = null!;
+    [Parameter, EditorRequired] public Order Order { get; set; } = null!;
+
+    /// <summary>概算の金額。値段の決まっていない注文は、今の株価で計算する。</summary>
+    public static long Estimate(StocksGame game, Order order) =>
+        (long)(order.Type == OrderType.Market ? game.Market.Find(order.Code)!.Last : order.Price) * order.Shares;
+}

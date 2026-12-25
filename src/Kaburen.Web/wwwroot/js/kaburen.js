@@ -12,6 +12,9 @@ export function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
 }
 
+// ----- 画面の切り替え：いちばん上に戻す -----
+export const scrollToTop = () => window.scrollTo(0, 0);
+
 // ----- チャート：触れた場所が、左端から何割の位置か（0〜1）を返す -----
 export function relativeX(element, clientX) {
     const box = element.getBoundingClientRect();

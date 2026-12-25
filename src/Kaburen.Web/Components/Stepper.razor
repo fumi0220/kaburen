@@ -1,0 +1,48 @@
+@* ＋／－ボタンで増減できる数字の入力欄 *@
+<div class="stepper">
+    <button type="button" class="btn" aria-label="@(Label)を減らす" @onclick="() => ChangeAsync(-1)">−</button>
+    <input id="@Id" class="text-input num" inputmode="numeric" autocomplete="off" maxlength="11"
+           value="@_text" @oninput="InputAsync" @onblur="() => _text = Format(Value)" />
+    <button type="button" class="btn" aria-label="@(Label)を増やす" @onclick="() => ChangeAsync(1)">＋</button>
+    <span>@Unit</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    /// <summary>ボタンを押した後の値を決める（今の値, 向き）→ 新しい値。</summary>
+    [Parameter, EditorRequired] public Func<int, int, int> Step { get; set; } = (v, d) => v + d;
+
+    private string _text = "";
+    private int _shown = -1;
+
+    protected override void OnParametersSet()
+    {
+        // 入力の途中の文字は書き換えず、外から値が変わったときだけ表示を合わせる
+        if (Value != _shown)
+        {
+            (_text, _shown) = (Format(Value), Value);
+        }
+    }
+
+    private Task ChangeAsync(int direction)
+    {
+        var next = Math.Max(0, Step(Value, direction));
+        (_text, _shown) = (Format(next), next);
+        return ValueChanged.InvokeAsync(next);
+    }
+
+    private Task InputAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? "";
+        var digits = new string(_text.Normalize(System.Text.NormalizationForm.FormKC).Where(char.IsAsciiDigit).ToArray());
+        _shown = int.TryParse(digits, out var value) ? value : 0;
+        return ValueChanged.InvokeAsync(_shown);
+    }
+
+    private static string Format(int value) => value == 0 ? "" : value.ToString();
+}

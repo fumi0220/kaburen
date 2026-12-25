@@ -3,6 +3,7 @@ using Kaburen.Core.Common.Persistence;
 using Kaburen.Core.Common.Products;
 using Kaburen.Core.Stocks;
 using Kaburen.Core.Stocks.Market;
+using Kaburen.Core.Stocks.Trading;
 using Microsoft.JSInterop;
 
 namespace Kaburen.Web.Services;
@@ -95,7 +96,7 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
 
     public Task AdvanceDayAsync() => AdvanceDaysAsync(1);
 
-    /// <summary>最大 days 日進める。確かめたいニュースが出た日で止まる。</summary>
+    /// <summary>最大 days 日進める。取引の結果や、確かめたいニュースが出た日で止まる。</summary>
     public async Task AdvanceDaysAsync(int days)
     {
         if (Stocks is null)
@@ -125,6 +126,43 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
                 game.Favorites.Add(code);
             }
 
+            await SaveStocksAsync();
+        }
+    }
+
+    /// <summary>注文を出す。受け付けられないときは理由を返す。</summary>
+    public async Task<string?> PlaceOrderAsync(Order order)
+    {
+        if (Stocks is not { } game)
+        {
+            return "ゲームを始めてから注文してください。";
+        }
+
+        if (TradingDesk.Validate(game, order) is { } error)
+        {
+            return error;
+        }
+
+        TradingDesk.Place(game, order);
+        await SaveStocksAsync();
+        return null;
+    }
+
+    public async Task<string?> AmendOrderAsync(int orderId, int price, int shares, DateOnly validUntil)
+    {
+        var error = Stocks is { } game ? TradingDesk.Amend(game, orderId, price, shares, validUntil) : "";
+        if (error is null)
+        {
+            await SaveStocksAsync();
+        }
+
+        return error;
+    }
+
+    public async Task CancelOrderAsync(int orderId)
+    {
+        if (Stocks is { } game && TradingDesk.Cancel(game, orderId))
+        {
             await SaveStocksAsync();
         }
     }

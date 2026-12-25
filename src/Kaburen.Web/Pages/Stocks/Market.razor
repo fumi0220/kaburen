@@ -7,6 +7,18 @@
     var market = game.Market;
     var rising = market.Stocks.Count(s => s.Change > 0);
     <div class="stack">
+        @if (game.Trading.Results.Count > 0)
+        {
+            <section class="panel">
+                <h2>今日の取引の結果</h2>
+                <ul class="results">
+                    @foreach (var result in game.Trading.Results)
+                    {
+                        <li>@result</li>
+                    }
+                </ul>
+            </section>
+        }
         <section class="stack">
             <h1>KABU指数は@(Mood(market.IndexChange))、<span class="num @Show.Color(market.IndexChange)">@Show.Percent(market.IndexChange)</span></h1>
             <p>@Breadth(market, rising)</p>
@@ -19,7 +31,7 @@
                 <p class="note">KABU指数は、このアプリの全社の動きをまとめた架空の指数です。</p>
                 <button type="button" class="btn" @onclick="() => State.AdvanceDaysAsync(5)">5日進む</button>
             </div>
-            <p class="note">「5日進む」は、お気に入りの会社にニュースが出た日で止まります。</p>
+            <p class="note">「5日進む」は、注文の結果が出た日や、保有中・お気に入りの会社にニュースが出た日で止まります。</p>
         </section>
 
         <section class="panel">
@@ -37,7 +49,7 @@
             }
             @if (news.Count == 0)
             {
-                <p>@(_filter == "favorite" ? "お気に入りの会社のニュースはありません。会社の画面の「お気に入りに入れる」で登録できます。" : "ニュースはまだありません。「次の日へ」で進めてください。")</p>
+                <p>@EmptyMessage</p>
             }
             @foreach (var item in news.Take(_limit))
             {
@@ -80,7 +92,7 @@
 
 @code {
     private const int FirstLimit = 6;
-    private static readonly (string, string)[] Filters = [("all", "すべて"), ("favorite", "お気に入り"), ("economy", "市場全体")];
+    private static readonly (string, string)[] Filters = [("all", "すべて"), ("held", "保有中"), ("favorite", "お気に入り"), ("economy", "市場全体")];
 
     private string _filter = "all";
     private int _limit = FirstLimit;
@@ -90,10 +102,18 @@
         .Where(n => _filter switch
         {
             "favorite" => n.Code is not null && game.Favorites.Contains(n.Code),
+            "held" => game.Trading.Holdings.Any(h => h.Code == n.Code),
             "economy" => n.Code is null,
             _ => true,
         })
         .Reverse();
+
+    private string EmptyMessage => _filter switch
+    {
+        "favorite" => "お気に入りの会社のニュースはありません。会社の画面の「お気に入りに入れる」で登録できます。",
+        "held" => "保有中の会社のニュースはありません。",
+        _ => "ニュースはまだありません。「次の日へ」で進めてください。",
+    };
 
     private static string Mood(double change)
     {

@@ -23,6 +23,10 @@
                 <path class="candle-up" d="@_upWicks" /><path class="body-up" d="@_upBodies" />
                 <path class="candle-down" d="@_downWicks" /><path class="body-down" d="@_downBodies" />
                 <path class="ma5" d="@_ma5" /><path class="ma25" d="@_ma25" />
+                @if (AveragePrice is { } average && average > _low && average < _high)
+                {
+                    <path class="average" d="M0 @(N(Y(average)))H@(N(_width))" />
+                }
                 @if (_selected is { } s)
                 {
                     <path class="cursor" d="M@(N(X(s))) 0V100" />
@@ -31,6 +35,15 @@
             @foreach (var mark in _marks)
             {
                 <span class="mark" style="left:@(N(X(mark) / _width * 100))%"></span>
+            }
+            @foreach (var (index, side) in _trades)
+            {
+                <span class="trade @(side == OrderSide.Buy ? "buy" : "sell")"
+                      style="left:@(N(X(index) / _width * 100))%; top:@(N(Y(side == OrderSide.Buy ? Stock.Low[index] : Stock.High[index])))%">@(side == OrderSide.Buy ? "買" : "売")</span>
+            }
+            @if (AveragePrice is { } avg && avg > _low && avg < _high)
+            {
+                <span class="average-label num" style="top:@(N(Y(avg)))%">取得 @avg.ToString("#,0")</span>
             }
         </div>
         <div class="scale num" aria-hidden="true">
@@ -57,6 +70,12 @@
     /// <summary>表示する日数。</summary>
     [Parameter] public int Days { get; set; } = 80;
 
+    /// <summary>持っている株の平均の取得単価。持っていなければ null。</summary>
+    [Parameter] public double? AveragePrice { get; set; }
+
+    /// <summary>この会社の約定。</summary>
+    [Parameter] public IEnumerable<Trade> Trades { get; set; } = [];
+
     // 縦の位置は 0〜100。上の76までを株価、80から下を出来高に使う
     private const double PriceBottom = 76;
     private const double VolumeTop = 80;
@@ -69,6 +88,7 @@
     private string _upWicks = "", _upBodies = "", _downWicks = "", _downBodies = "", _volumePath = "", _ma5 = "", _ma25 = "";
     private List<int> _gridLines = [], _marks = [];
     private List<(int Index, int Month)> _months = [];
+    private List<(int Index, OrderSide Side)> _trades = [];
 
     private int Last => Stock.Close.Count - 1;
     private int Current => _selected ?? Last;
@@ -111,6 +131,8 @@
         _gridLines = Grid();
         _marks = Market.News.Where(n => n.Code == Stock.Code).Select(n => Market.Days.IndexOf(n.Date) + 1)
             .Where(i => i > _from && i <= Last).Distinct().ToList();
+
+        _trades = Trades.Select(t => (Index: Market.Days.IndexOf(t.Date), t.Side)).Where(t => t.Index >= _from).Distinct().ToList();
 
         _months = [];
         for (var i = _from + 1; i <= Last; i++)
