@@ -1,0 +1,32 @@
+@page "/stocks/account"
+@implements IDisposable
+@inject AppState State
+
+<PageTitle>口座管理 | かぶレン</PageTitle>
+<div class="stack">
+    <h1>口座管理</h1>
+    @if (State.Stocks is { } game)
+    {
+        <section class="panel">
+            <h2>資金</h2>
+            <dl class="figures">
+                <dt>買付余力（現金）</dt>
+                <dd>@YenFormat.Full(game.Cash)</dd>
+                <dt>初期資金</dt>
+                <dd>@YenFormat.Full(game.InitialFunds)</dd>
+            </dl>
+        </section>
+    }
+    <section class="panel">
+        <h2>保有証券は準備中です</h2>
+        <p>持っている株、総資産、前日の取引結果を表示します。</p>
+    </section>
+</div>
+
+@code {
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

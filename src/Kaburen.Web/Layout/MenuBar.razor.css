@@ -1,0 +1,54 @@
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: calc(var(--bar-height) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 0.5rem 0 0.75rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+}
+
+.products { display: flex; }
+
+.product {
+    min-height: 44px;
+    padding: 0 0.5rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--text-sub);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.product[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--text); }
+.product small { display: block; font-size: 0.6875rem; font-weight: 400; }
+
+.day { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.date { font-size: 0.875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.next { padding: 0 0.75rem; font-size: 0.9375rem; white-space: nowrap; }
+
+.bar ::deep .settings {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius);
+    color: var(--text-sub);
+}
+
+/* まだゲームを始めていないとき（日付がないとき）も、設定を右端に置く */
+.products + ::deep .settings { margin-left: auto; }
+.bar ::deep .settings.active { color: var(--accent); }
+
+@media (max-width: 359px) {
+    .bar { gap: 0.25rem; padding-left: 0.25rem; padding-right: 0; }
+    .product { padding: 0 0.375rem; font-size: 0.875rem; }
+    .date { font-size: 0.75rem; }
+    .next { padding: 0 0.5rem; font-size: 0.8125rem; }
+}

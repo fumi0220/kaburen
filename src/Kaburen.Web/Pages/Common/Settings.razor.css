@@ -1,0 +1,20 @@
+.confirm {
+    display: grid;
+    gap: 0.625rem;
+    padding: 0.875rem;
+    border: 1px solid var(--danger);
+    border-radius: var(--radius);
+}
+
+.file-btn { display: inline-grid; place-items: center; position: relative; }
+
+/* 見た目はボタンにし、ファイルを選ぶ部品は透明にして上に重ねる（キーボードでも選べる） */
+.file-btn ::deep input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.file-btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }

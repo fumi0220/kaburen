@@ -1,7 +1,10 @@
-﻿@page "/"
+@page "/"
+@inject AppState State
+@inject NavigationManager Navigation
 
-<PageTitle>Home</PageTitle>
-
-<h1>Hello, world!</h1>
-
-Welcome to your new app.
+@code {
+    // 最初の画面は、選択中の商品のメニューの先頭（株式ならマーケット）にする。
+    // replace: true … 「戻る」を押したときに、この空の画面へ戻らないようにする
+    protected override void OnInitialized() =>
+        Navigation.NavigateTo(State.Product.MenuItems[0].Path, replace: true);
+}

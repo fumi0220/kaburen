@@ -1,0 +1,47 @@
+@* 画面上部の共通メニュー：商品の切り替え、日付、「次の日へ」、設定 *@
+@implements IDisposable
+@inject AppState State
+@inject NavigationManager Navigation
+
+<header class="bar">
+    <div class="products" role="group" aria-label="練習する商品">
+        @foreach (var product in State.Catalog.Products)
+        {
+            <button type="button" class="product" disabled="@(!product.IsAvailable)"
+                    aria-pressed="@(product == State.Product ? "true" : "false")"
+                    @onclick="() => SelectAsync(product)">
+                @product.DisplayName
+                @if (!product.IsAvailable)
+                {
+                    <small>準備中</small>
+                }
+            </button>
+        }
+    </div>
+
+    @if (State.Stocks is { } game)
+    {
+        <div class="day">
+            <span class="date">@game.Today.ToString("M/d")（@Weekday(game.Today)）</span>
+            <button type="button" class="btn btn-primary next" @onclick="State.AdvanceDayAsync">次の日へ ▶</button>
+        </div>
+    }
+
+    <NavLink class="settings" href="settings" aria-label="設定"><MenuIcon Name="settings" /></NavLink>
+</header>
+
+@code {
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private async Task SelectAsync(IProductModule product)
+    {
+        await State.SelectProductAsync(product);
+        Navigation.NavigateTo(product.MenuItems[0].Path);
+    }
+
+    private static char Weekday(DateOnly date) => "日月火水木金土"[(int)date.DayOfWeek];
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

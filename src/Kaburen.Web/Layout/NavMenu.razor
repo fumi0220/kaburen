@@ -1,39 +1,21 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">Kaburen.Web</a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-    </div>
-</div>
+@* 選択中の商品のメニュー。スマホでは画面の下のタブ、PCでは左側に表示する *@
+@implements IDisposable
+@inject AppState State
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-    </nav>
-</div>
+<nav class="nav" aria-label="@(State.Product.DisplayName)のメニュー">
+    @foreach (var item in State.Product.MenuItems)
+    {
+        <NavLink class="item" href="@item.Path">
+            <MenuIcon Name="@item.Id" />
+            <span>@item.Label</span>
+        </NavLink>
+    }
+</nav>
 
 @code {
-    private bool collapseNavMenu = true;
+    protected override void OnInitialized() => State.Changed += OnChanged;
 
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
 
-    private void ToggleNavMenu()
-    {
-        collapseNavMenu = !collapseNavMenu;
-    }
+    public void Dispose() => State.Changed -= OnChanged;
 }

@@ -1,0 +1,182 @@
+using System.Text.Json;
+using Kaburen.Core.Common.Persistence;
+using Kaburen.Core.Common.Products;
+using Kaburen.Core.Stocks;
+using Microsoft.JSInterop;
+
+namespace Kaburen.Web.Services;
+
+/// <summary>アプリ全体で共有する状態。画面はここから値を読み、変更もここを通して行う。</summary>
+public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, BrowserService browser)
+{
+    /// <summary>状態が変わったことを画面に知らせる。受け取った画面は表示を更新する。</summary>
+    public event Action? Changed;
+
+    public bool IsLoaded { get; private set; }
+
+    /// <summary>このアプリより新しい版の保存データがあり、使えない状態か。</summary>
+    public bool IsSaveTooNew { get; private set; }
+
+    /// <summary>保存や読み込みに失敗したときの説明。問題がなければ null。</summary>
+    public string? StorageError { get; private set; }
+
+    public ProductCatalog Catalog => catalog;
+    public IProductModule Product { get; private set; } = catalog.Default;
+    public AppSettings Settings { get; private set; } = new();
+
+    /// <summary>株式版のゲーム。まだ始めていないときは null。</summary>
+    public StocksGame? Stocks { get; private set; }
+
+    /// <summary>選択中の商品で、初期資金の設定がまだ済んでいないか。</summary>
+    public bool NeedsInitialFunds => Product.RequiresInitialFunds && Stocks is null;
+
+    /// <summary>起動時と、保存データを読み込んだ後に呼ぶ。</summary>
+    public async Task LoadAsync()
+    {
+        try
+        {
+            IsSaveTooNew = await saveData.PrepareAsync() == SaveDataStatus.TooNew;
+            if (!IsSaveTooNew)
+            {
+                Settings = await saveData.LoadAsync(AppSettings.Key, WebJsonContext.Default.AppSettings) ?? new();
+                if (AppSettings.Themes.All(t => t.Value != Settings.Theme))
+                {
+                    Settings.Theme = "dark";
+                }
+
+                Product = catalog.FindAvailableOrDefault(Settings.ProductId);
+
+                var game = await saveData.LoadAsync(StocksModule.GameKey, StocksJsonContext.Default.StocksGame);
+                Stocks = game?.IsValid() == true ? game : null;
+                await browser.ApplyThemeAsync(Settings.Theme);
+            }
+        }
+        catch (JSException)
+        {
+            StorageError = "保存データを読み込めませんでした。ブラウザの設定で、サイトのデータの保存が止められていないか確認してください。";
+        }
+
+        IsLoaded = true;
+        Changed?.Invoke();
+    }
+
+    public async Task SelectProductAsync(IProductModule product)
+    {
+        if (!product.IsAvailable)
+        {
+            return;
+        }
+
+        Product = product;
+        Settings.ProductId = product.Id;
+        await SaveSettingsAsync();
+    }
+
+    public async Task SetThemeAsync(string theme)
+    {
+        Settings.Theme = theme;
+        await browser.ApplyThemeAsync(theme);
+        await SaveSettingsAsync();
+    }
+
+    public async Task StartStocksAsync(long initialFunds)
+    {
+        var seed = unchecked((ulong)System.Random.Shared.NextInt64(long.MinValue, long.MaxValue));
+        Stocks = StocksGame.Start(initialFunds, seed);
+        await SaveStocksAsync();
+    }
+
+    public async Task AdvanceDayAsync()
+    {
+        if (Stocks is null)
+        {
+            return;
+        }
+
+        Stocks.AdvanceDay();
+        await SaveStocksAsync();
+    }
+
+    /// <summary>株式版を最初からやり直す。設定とレッスンの進み具合は残す。</summary>
+    public async Task ResetStocksAsync()
+    {
+        if (await TryStorageAsync(() => saveData.RemoveAsync(StocksModule.GameKey)))
+        {
+            Stocks = null;
+        }
+
+        Changed?.Invoke();
+    }
+
+    public Task<string> ExportAsync() => saveData.ExportAsync(DateTimeOffset.Now);
+
+    /// <summary>読み込むファイルの中身を確認する。この時点では何も変更しない。</summary>
+    public (ExportFile? File, string? Error) ParseImport(string text)
+    {
+        var (file, error) = saveData.ParseExport(text);
+        if (file is null)
+        {
+            return (null, error);
+        }
+
+        try
+        {
+            var isValid =
+                (!file.Data.TryGetValue(StocksModule.GameKey, out var game)
+                    || JsonSerializer.Deserialize(game, StocksJsonContext.Default.StocksGame)?.IsValid() == true)
+                && (!file.Data.TryGetValue(AppSettings.Key, out var settings)
+                    || JsonSerializer.Deserialize(settings, WebJsonContext.Default.AppSettings) is not null);
+            return isValid ? (file, null) : Broken();
+        }
+        catch (JsonException)
+        {
+            return Broken();
+        }
+
+        static (ExportFile?, string?) Broken() => (null, "ファイルの中身が壊れているため、読み込めません。");
+    }
+
+    /// <summary>確認済みのファイルで、今の保存データを置き換える。成功したら true。</summary>
+    public async Task<bool> ApplyImportAsync(ExportFile file)
+    {
+        var succeeded = await TryStorageAsync(() => saveData.ApplyImportAsync(file));
+        if (succeeded)
+        {
+            await LoadAsync();
+        }
+
+        Changed?.Invoke();
+        return succeeded;
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        await TryStorageAsync(() => saveData.SaveAsync(AppSettings.Key, Settings, WebJsonContext.Default.AppSettings));
+        Changed?.Invoke();
+    }
+
+    private async Task SaveStocksAsync()
+    {
+        if (Stocks is { } game)
+        {
+            await TryStorageAsync(() => saveData.SaveAsync(StocksModule.GameKey, game, StocksJsonContext.Default.StocksGame));
+        }
+
+        Changed?.Invoke();
+    }
+
+    private async Task<bool> TryStorageAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            StorageError = null;
+            return true;
+        }
+        catch (JSException)
+        {
+            StorageError = "保存できませんでした。画面を閉じると、ここまでの変更が失われることがあります。端末の空き容量と、ブラウザの設定を確認してください。";
+            return false;
+        }
+    }
+}

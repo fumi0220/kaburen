@@ -1,0 +1,2 @@
+.figures { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 1rem; margin: 0; }
+.figures dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }

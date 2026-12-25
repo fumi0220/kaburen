@@ -1,0 +1,15 @@
+.choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0.625rem;
+}
+
+.choice[aria-pressed="true"] {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--accent);
+}
+
+.input-row { display: flex; align-items: center; gap: 0.5rem; }
+.input-row input { width: 10rem; text-align: right; font-variant-numeric: tabular-nums; }
+.amount { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,14 @@
+@* まだ作っていない画面に表示する、共通の「準備中」 *@
+<PageTitle>@Title | かぶレン</PageTitle>
+<div class="stack">
+    <h1>@Title</h1>
+    <section class="panel">
+        <h2>この画面は準備中です</h2>
+        <p>@Description</p>
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+}

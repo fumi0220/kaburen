@@ -1,16 +1,61 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppState State
+@inject NavigationManager Navigation
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
+@if (!State.IsLoaded)
+{
+    <p class="starting note" role="status">保存データを読み込んでいます</p>
+}
+else if (State.IsSaveTooNew)
+{
+    <main class="content stack">
+        <h1>新しい版の保存データがあります</h1>
+        <p>この画面は古い版のため、保存データを開けません。再読み込みすると、新しい版に切り替わります。</p>
+        <div><a href="">再読み込みする</a></div>
     </main>
-</div>
+}
+else
+{
+    <div class="shell">
+        <MenuBar />
+        @if (!State.NeedsInitialFunds)
+        {
+            <NavMenu />
+        }
+        <main class="content @(State.NeedsInitialFunds ? "" : "with-menu")">
+            @if (State.StorageError is { } error)
+            {
+                <p class="error" role="alert">@error</p>
+            }
+            @if (State.NeedsInitialFunds && !IsSettingsPage)
+            {
+                <Kaburen.Web.Pages.Common.InitialFundsSetup />
+            }
+            else
+            {
+                @Body
+            }
+            <footer><Disclaimer /></footer>
+        </main>
+    </div>
+}
+
+@code {
+    // 初期資金を決める前でも、設定画面だけは開けるようにする（保存データの読み込みに使うため）
+    private bool IsSettingsPage =>
+        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/') == "settings";
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnChanged;
+        if (!State.IsLoaded)
+        {
+            await State.LoadAsync();
+        }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

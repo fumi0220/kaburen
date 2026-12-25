@@ -1,0 +1,55 @@
+@* 初期資金の設定（S01）。ゲームを始める前に、MainLayout がこの画面を表示する *@
+@inject AppState State
+
+<PageTitle>初期資金の設定 | かぶレン</PageTitle>
+<div class="stack">
+    <h1>いくらから練習を始めますか？</h1>
+    <p>架空のお金で、株の売買を練習します。金額は途中で変えられません。変えるときは、設定の「最初からやり直す」を使います。</p>
+
+    <section class="panel">
+        <h2 id="choices">金額を選ぶ</h2>
+        <div class="choices" role="group" aria-labelledby="choices">
+            @foreach (var yen in InitialFunds.Choices)
+            {
+                <button type="button" class="btn choice" aria-pressed="@(Selected == yen ? "true" : "false")"
+                        @onclick="() => _text = (yen / InitialFunds.Unit).ToString()">
+                    @YenFormat.Short(yen)
+                </button>
+            }
+        </div>
+
+        <label for="funds">金額を入力する（10万円〜1億円、1万円単位）</label>
+        <div class="input-row">
+            <input id="funds" class="text-input" inputmode="numeric" autocomplete="off" maxlength="12"
+                   aria-invalid="@(_error is null ? "false" : "true")" aria-describedby="funds-message"
+                   @bind="_text" @bind:event="oninput" />
+            <span>万円</span>
+        </div>
+        <p id="funds-message" class="@(_error is null ? "amount" : "error")" aria-live="polite">
+            @(_error ?? $"{YenFormat.Full(_yen)}で始めます")
+        </p>
+    </section>
+
+    <button type="button" class="btn btn-primary" disabled="@(_error is not null)" @onclick="StartAsync">
+        この金額で始める
+    </button>
+    <p class="note">ほかの端末の続きから始めるときは、<a href="settings">設定</a>で保存データを読み込みます。</p>
+</div>
+
+@code {
+    private string _text = (InitialFunds.Default / InitialFunds.Unit).ToString();
+
+    // 表示のたびに、入力された文字から金額と理由を求める
+    private long _yen => InitialFunds.ParseManYen(_text).Yen;
+    private string? _error => InitialFunds.ParseManYen(_text).Error;
+    private long? Selected => _error is null ? _yen : null;
+
+    private async Task StartAsync()
+    {
+        var (yen, error) = InitialFunds.ParseManYen(_text);
+        if (error is null)
+        {
+            await State.StartStocksAsync(yen);
+        }
+    }
+}

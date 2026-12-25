@@ -1,0 +1,159 @@
+@page "/settings"
+@using Kaburen.Core.Common.Persistence
+@using Microsoft.JSInterop
+@inject AppState State
+@inject BrowserService Browser
+@inject NavigationManager Navigation
+
+<PageTitle>設定 | かぶレン</PageTitle>
+<div class="stack">
+    <h1>設定</h1>
+
+    <section class="panel">
+        <h2 id="theme">表示テーマ</h2>
+        <div class="btn-row" role="group" aria-labelledby="theme">
+            @foreach (var (value, label) in AppSettings.Themes)
+            {
+                <button type="button" class="btn @(State.Settings.Theme == value ? "btn-primary" : "")"
+                        aria-pressed="@(State.Settings.Theme == value ? "true" : "false")"
+                        @onclick="() => State.SetThemeAsync(value)">@label</button>
+            }
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>保存データ</h2>
+        <p>進み具合は、この端末のこのブラウザだけに自動で保存されます。機種変更に備えるときや、ほかの端末で続けるときは、ファイルに書き出してください。</p>
+        <p class="note">Safariでは、しばらく使わないと保存データが消えることがあります。iPhoneでは、ホーム画面に追加したアイコンから開いて使ってください。</p>
+        <div class="btn-row">
+            <button type="button" class="btn" @onclick="ExportAsync">ファイルに書き出す</button>
+            <label class="btn file-btn">
+                ファイルから読み込む
+                <InputFile OnChange="ReadFileAsync" accept=".json,application/json" />
+            </label>
+        </div>
+        @if (_import is { } file)
+        {
+            <div class="confirm" role="alert">
+                <p><strong>今の保存データを、このファイルの内容に置き換えますか？</strong></p>
+                <p class="note">書き出した日時：@file.ExportedAt.ToLocalTime().ToString("yyyy/M/d H:mm")。今の進み具合は消えて、元に戻せません。</p>
+                <div class="btn-row">
+                    <button type="button" class="btn btn-danger" @onclick="ApplyImportAsync">置き換える</button>
+                    <button type="button" class="btn" @onclick="() => _import = null">やめる</button>
+                </div>
+            </div>
+        }
+        @if (_message is not null)
+        {
+            <p class="@(_isError ? "error" : "")" role="status">@_message</p>
+        }
+    </section>
+
+    @if (State.Stocks is { } game)
+    {
+        <section class="panel">
+            <h2>最初からやり直す</h2>
+            <p>初期資金 @YenFormat.Short(game.InitialFunds) で始めた株式の練習を終えて、金額を決め直します。レッスンの進み具合と設定は残ります。</p>
+            @if (_confirmReset)
+            {
+                <div class="confirm" role="alert">
+                    <p><strong>資金・保有株・取引の記録を消して、やり直しますか？</strong></p>
+                    <p class="note">元に戻せません。残しておきたいときは、先にファイルに書き出してください。</p>
+                    <div class="btn-row">
+                        <button type="button" class="btn btn-danger" @onclick="ResetAsync">消してやり直す</button>
+                        <button type="button" class="btn" @onclick="() => _confirmReset = false">やめる</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div><button type="button" class="btn btn-danger" @onclick="() => _confirmReset = true">最初からやり直す</button></div>
+            }
+        </section>
+    }
+
+    <section class="panel">
+        <h2>AIコーチ</h2>
+        <p class="note">準備中です。使えるようになると、ここでオン・オフを切り替えられます。</p>
+    </section>
+</div>
+
+@code {
+    // 日本語の文字は1文字3バイトになるため、文字数の上限の3倍まで受け取る
+    private const long MaxFileBytes = SaveDataService.MaxImportLength * 3L;
+
+    private ExportFile? _import;
+    private bool _confirmReset;
+    private bool _isError;
+    private string? _message;
+
+    private async Task ExportAsync()
+    {
+        try
+        {
+            var text = await State.ExportAsync();
+            var result = await Browser.SaveFileAsync($"kaburen_{DateTime.Now:yyyyMMdd_HHmm}.json", text);
+            Show(result switch
+            {
+                "shared" => "書き出しました。",
+                "cancelled" => "書き出しをやめました。",
+                _ => "書き出しました。ダウンロードしたファイルを確認してください。",
+            });
+        }
+        catch (JSException)
+        {
+            Show("書き出せませんでした。もう一度試してください。", isError: true);
+        }
+    }
+
+    private async Task ReadFileAsync(InputFileChangeEventArgs e)
+    {
+        _import = null;
+        if (e.File.Size > MaxFileBytes)
+        {
+            Show("ファイルが大きすぎるため、読み込めません。", isError: true);
+            return;
+        }
+
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(MaxFileBytes));
+            var (file, error) = State.ParseImport(await reader.ReadToEndAsync());
+            _import = file;
+            Show(error, isError: error is not null);
+        }
+        catch (Exception ex) when (ex is IOException or JSException)
+        {
+            Show("ファイルを開けませんでした。もう一度選んでください。", isError: true);
+        }
+    }
+
+    private async Task ApplyImportAsync()
+    {
+        if (_import is not { } file)
+        {
+            return;
+        }
+
+        _import = null;
+        if (await State.ApplyImportAsync(file))
+        {
+            Show("保存データを読み込みました。");
+        }
+        else
+        {
+            Show("読み込めなかったため、元の保存データのままにしました。", isError: true);
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        await State.ResetStocksAsync();
+        if (State.Stocks is null)
+        {
+            Navigation.NavigateTo("");
+        }
+    }
+
+    private void Show(string? message, bool isError = false) => (_message, _isError) = (message, isError);
+}
