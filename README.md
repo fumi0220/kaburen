@@ -36,4 +36,5 @@ dotnet test Kaburen.sln
 | `src/Kaburen.Core.Common` | 商品に共通の計算処理 |
 | `src/Kaburen.Core.Stocks` | 株式版の計算処理 |
 | `src/Kaburen.Web` | 画面 |
+| `worker` | AIコーチの中継サーバー（Cloudflare Workers） |
 | `tests` | 単体テスト |

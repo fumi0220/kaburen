@@ -15,6 +15,7 @@
         <p>メモ：@Trade.Memo</p>
     }
     <p>@RuleCoach.ForTrade(Trade)</p>
+    <AskAi Label="この取引をAIと振り返る" Build="() => QuestionText.ForTrade(Trade)" Fallback="Fallback" />
     <label for="review-@Trade.Id" class="note">振り返り（良かった点、次に変えること）</label>
     <div class="write">
         <input id="review-@Trade.Id" class="text-input" maxlength="300" autocomplete="off" @bind="_text" @bind:event="oninput" />
@@ -26,6 +27,8 @@
     [Parameter, EditorRequired] public Trade Trade { get; set; } = null!;
 
     private string _text = "";
+
+    private IEnumerable<CoachComment> Fallback() => [new(CoachTone.Info, "この取引について", RuleCoach.ForTrade(Trade))];
 
     protected override void OnInitialized() => _text = Trade.Review;
 }

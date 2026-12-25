@@ -1,0 +1,20 @@
+{
+  // AIコーチの中継サーバー（Cloudflare Workers の無料プランで動かす）
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "kaburen-coach",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    // 呼び出しを受け付けるページ
+    "ALLOWED_ORIGINS": "https://fumi0220.github.io,http://localhost:5147",
+    // 使うモデル。1つ目が混んでいるときや上限のときは、次を使う
+    "GEMINI_MODELS": "gemini-3.8-flash,gemini-3.5-flash-lite",
+    // 全体で1日に使える回数（日本時間の0時に戻る）
+    "DAILY_LIMIT": "30"
+  },
+  // 秘密の値（GEMINI_API_KEY と ACCESS_CODE）はここに書かず、Cloudflare の画面で「Secret」として登録する
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "DailyCounter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCounter"] }]
+}

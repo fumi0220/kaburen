@@ -66,6 +66,22 @@ public static class QuestionText
         return text.Append('\n').Append(Rules).ToString();
     }
 
+    /// <summary>売った取引1件の振り返りについての質問。</summary>
+    public static string ForTrade(Trade trade)
+    {
+        var company = Companies.Get(trade.Code);
+        var text = new StringBuilder();
+        text.Append(Intro).Append("\n売り終えた次の取引について、良かった点と、次に変えるとよいことを、初心者にも分かる言葉で教えてください。\n\n");
+        text.Append($"【銘柄】{company.Name}（{Companies.SectorOf(company).Name}）。{company.Business}\n");
+        text.Append($"【結果】{trade.Shares:#,0}株を{trade.Price:#,0}円で売り、損益は{Percent(trade.ProfitRate)}（税金を引く前{YenFormat.Full(trade.Profit)}）。同じ期間の市場平均（架空の指数）は{Percent(trade.IndexChange)}\n");
+        text.Append($"【期間】{(trade.OpenedOn is { } opened ? $"{opened.Month}/{opened.Day}" : "不明")}に買い、{trade.Date.Month}/{trade.Date.Day}に売った{(trade.IsAutoStop ? "（損切りの予約による）" : "")}\n");
+        text.Append($"【買った理由】{(trade.BuyReasons.Count == 0 ? "なし" : string.Join("、", trade.BuyReasons))}\n");
+        text.Append($"【売った理由】{(trade.Reasons.Count == 0 ? "なし" : string.Join("、", trade.Reasons))}\n");
+        text.Append(trade.Memo.Length > 0 ? $"【メモ】{trade.Memo}\n" : "");
+        text.Append(trade.Review.Length > 0 ? $"【自分の振り返り】{trade.Review}\n" : "");
+        return text.Append('\n').Append(Rules).ToString();
+    }
+
     /// <summary>成績全体の振り返りについての質問。</summary>
     public static string ForReview(StocksGame game)
     {

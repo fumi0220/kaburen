@@ -30,6 +30,10 @@ jobs:
       - name: 単体テスト（失敗したら公開しない）
         run: dotnet test Kaburen.sln --configuration Release
 
+      - name: 中継サーバーのテスト
+        working-directory: worker
+        run: node --test
+
       - name: 公開用にビルド
         run: dotnet publish src/Kaburen.Web --configuration Release --output publish
 

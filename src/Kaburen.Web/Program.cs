@@ -23,5 +23,7 @@ builder.Services.AddScoped<IKeyValueStore>(services => services.GetRequiredServi
 builder.Services.AddScoped(services => new SaveDataService(
     services.GetRequiredService<IKeyValueStore>(), StocksSaveFormat.Version, StocksSaveFormat.Migrations));
 builder.Services.AddScoped<AppState>();
+builder.Services.AddScoped(_ => new HttpClient());
+builder.Services.AddScoped<AiCoach>();
 
 await builder.Build().RunAsync();

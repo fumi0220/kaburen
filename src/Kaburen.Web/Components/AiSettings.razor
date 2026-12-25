@@ -1,0 +1,40 @@
+@* 設定画面の「AIコーチ」の欄 *@
+@inject AiCoach Ai
+
+<section class="panel">
+    <h2>AIコーチ</h2>
+    @if (!Ai.HasServer)
+    {
+        <p class="note">準備中です。使えるようになると、ここでオン・オフを切り替えられます。</p>
+    }
+    else
+    {
+        <p>注文の確認、売った取引、振り返りの画面で、AI（Gemini）のコメントを受け取れます。</p>
+        <p class="note">ボタンを押したときだけ、架空の市場のデータ・練習の記録・自分で書いたメモと振り返りを送ります。送った内容はGoogleのサービスの改善に使われ、人が読むことがあります。メモに、名前などの個人情報や実際の資産のことを書かないでください。</p>
+        <label for="ai-code">合言葉@(Ai.HasCode ? "（登録済み。変えるときだけ入力）" : "")</label>
+        <input id="ai-code" class="text-input" type="password" autocomplete="off" @bind="_code" @bind:event="oninput" />
+        <div class="btn-row">
+            <button type="button" class="btn btn-primary" disabled="@(!Ai.HasCode && _code.Trim().Length == 0)" @onclick="() => SaveAsync(true)">@(Ai.IsOn ? "合言葉を変える" : "AIコーチを使う")</button>
+            @if (Ai.IsOn)
+            {
+                <button type="button" class="btn" @onclick="() => SaveAsync(false)">使わない</button>
+            }
+        </div>
+        <p role="status">@(_message ?? (Ai.IsOn ? "オンになっています。" : "オフになっています。"))</p>
+        <p class="note">合言葉はこの端末にだけ保存され、「ファイルに書き出す」には含まれません。</p>
+    }
+</section>
+
+@code {
+    private string _code = "";
+    private string? _message;
+
+    protected override Task OnInitializedAsync() => Ai.LoadAsync();
+
+    private async Task SaveAsync(bool isOn)
+    {
+        var saved = await Ai.SaveAsync(isOn, isOn && _code.Trim().Length > 0 ? _code : null);
+        _message = !saved ? "保存できませんでした。画面を閉じるまでは、この設定で使えます。" : null;
+        _code = "";
+    }
+}

@@ -1,0 +1,48 @@
+@* AIコーチに意見を聞くボタン。AIが使えないときは、ルールのコーチのコメントを出す *@
+@inject AiCoach Ai
+
+@if (Ai.IsOn)
+{
+    <div class="ask">
+        <div><button type="button" class="btn" disabled="@_isAsking" @onclick="AskAsync">@(_isAsking ? "AIが考えています…" : Label)</button></div>
+        <div aria-live="polite">
+            @if (_answer is { Error: null })
+            {
+                <div class="answer">
+                    <b>AIコーチ</b>
+                    <p>@_answer.Comment</p>
+                    <p class="note">AIのコメントは間違っていることがあります。今日はあと@(_answer.Remaining)回使えます。</p>
+                </div>
+            }
+            else if (_answer is not null)
+            {
+                <p class="note">@(_answer.Error)。代わりに、ルールのコーチのコメントを表示しています。</p>
+                @foreach (var c in Fallback())
+                {
+                    <div class="answer"><b>@c.Title</b><p>@c.Text</p></div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = "AIに意見を聞く";
+    [Parameter, EditorRequired] public Func<string> Build { get; set; } = null!;
+
+    /// <summary>AIが使えないときに出すコメント。</summary>
+    [Parameter, EditorRequired] public Func<IEnumerable<CoachComment>> Fallback { get; set; } = null!;
+
+    private AiAnswer? _answer;
+    private bool _isAsking;
+
+    protected override Task OnInitializedAsync() => Ai.LoadAsync();
+
+    private async Task AskAsync()
+    {
+        _isAsking = true;
+        _answer = null;
+        _answer = await Ai.AskAsync(Build());
+        _isAsking = false;
+    }
+}
