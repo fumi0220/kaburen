@@ -104,7 +104,7 @@ internal static class NewsDesk
     /// <summary>同じ会社で最近使っていない文章を選ぶ。すべて使っていたら、その中から選ぶ。</summary>
     private static NewsText PickFresh(MarketState market, Company company, NewsText[] texts, SeededRandom random)
     {
-        var used = market.News.Where(n => n.Code == company.Code).Select(n => n.Title).ToHashSet();
+        var used = market.News.Where(n => n.Code == company.Code).Select(n => n.OriginalTitle ?? n.Title).ToHashSet();
         var fresh = texts.Where(t => !used.Contains(string.Format(t.Title, company.Name))).ToArray();
         return random.Pick(fresh.Length > 0 ? fresh : texts);
     }

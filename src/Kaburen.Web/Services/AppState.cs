@@ -16,6 +16,9 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
     /// <summary>状態が変わったことを画面に知らせる。受け取った画面は表示を更新する。</summary>
     public event Action? Changed;
 
+    /// <summary>日付を進めて、保存まで終わったときに知らせる。</summary>
+    public event Action? DayAdvanced;
+
     public bool IsLoaded { get; private set; }
 
     /// <summary>このアプリより新しい版の保存データがあり、使えない状態か。</summary>
@@ -124,6 +127,16 @@ public sealed class AppState(ProductCatalog catalog, SaveDataService saveData, B
         }
 
         await SaveStocksAsync();
+        DayAdvanced?.Invoke();
+    }
+
+    /// <summary>AIが書き直したニュースを反映する。待っている間にゲームをやり直していたら、何もしない。</summary>
+    public async Task ApplyNewsAsync(StocksGame game, IEnumerable<NewsDraft> drafts)
+    {
+        if (ReferenceEquals(game, Stocks) && drafts.Count(d => NewsRewrite.Apply(game.Market, d)) > 0)
+        {
+            await SaveStocksAsync();
+        }
     }
 
     /// <summary>お気に入りに入れる、または外す。</summary>

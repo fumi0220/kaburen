@@ -4,7 +4,7 @@ import { handle } from "../src/coach.js";
 
 const ORIGIN = "https://fumi0220.github.io";
 const CODE = "test-code-0123456789";
-const env = { ALLOWED_ORIGINS: ORIGIN, GEMINI_MODELS: "main,sub", DAILY_LIMIT: "30", GEMINI_API_KEY: "dummy", JQUANTS_API_KEY: "jq", ACCESS_CODE: CODE };
+const env = { ALLOWED_ORIGINS: ORIGIN, GEMINI_MODELS: "main,sub", DAILY_LIMIT: "30", NEWS_MODELS: "news", NEWS_DAILY_LIMIT: "100", GEMINI_API_KEY: "dummy", JQUANTS_API_KEY: "jq", ACCESS_CODE: CODE };
 
 const answer = (text, finishReason = "STOP") => () => Response.json({ candidates: [{ finishReason, content: { parts: [{ text }] } }] });
 const status = (code) => () => new Response("", { status: code });
@@ -12,6 +12,7 @@ const status = (code) => () => new Response("", { status: code });
 /** 偽の Gemini（1つ目、2つ目のモデルの順）を使って呼び出す。 */
 async function call({ body = { text: "質問" }, headers = {}, method = "POST", path = "/api/coach", gemini = [answer("コメント")], remaining = 29, settings = {} } = {}) {
     const sent = [];
+    const counters = [];
     let counted = 0;
     const response = await handle(
         new Request(`https://worker.example${path}`, {
@@ -21,9 +22,9 @@ async function call({ body = { text: "質問" }, headers = {}, method = "POST", 
         { ...env, ...settings },
         {
             fetch: async (url, init) => { sent.push({ url, init }); return gemini[sent.length - 1](); },
-            countUp: async () => { counted++; return remaining; },
+            countUp: async (day, limit, name) => { counted++; counters.push([limit, name]); return remaining; },
         });
-    return { status: response.status, headers: response.headers, body: method === "OPTIONS" ? null : await response.json(), sent, counted };
+    return { status: response.status, headers: response.headers, body: method === "OPTIONS" ? null : await response.json(), sent, counted, counters };
 }
 
 test("コメントと残りの回数を返し、キーはURLに入れない", async () => {
@@ -123,5 +124,22 @@ test("株価も、合言葉とキーがなければ使えず、おかしな番�
     for (const code of ["", "12", "12345", "abcd", "1234%26date=1"]) {
         const r = await prices([], { path: `/api/prices?code=${code}` });
         assert.deepEqual([r.body.error, r.sent.length], ["bad_request", 0]);
+    }
+});
+
+const news = (...gemini) => call({ path: "/api/news", gemini });
+
+test("ニュースは、別の回数とモデルを使い、一覧で返す", async () => {
+    const r = await news(answer('[{"id":3,"title":"見出し","body":"本文","extra":1}]'));
+    assert.deepEqual(r.body, { ok: true, items: [{ id: 3, title: "見出し", body: "本文" }], remaining: 29 });
+    assert.deepEqual(r.counters, [[100, "news"]]);
+    assert.ok(r.sent[0].url.includes("/models/news:"));
+    assert.equal(JSON.parse(r.sent[0].init.body).generationConfig.responseMimeType, "application/json");
+    assert.deepEqual((await call()).counters, [[30, "total"]]);
+});
+
+test("ニュースの形がおかしければ、エラーを返す", async () => {
+    for (const text of ["文章", '{"id":1}', "[null]"]) {
+        assert.equal((await news(answer(text))).body.error, "upstream_error");
     }
 });

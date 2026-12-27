@@ -2,7 +2,7 @@
 @inject AppState State
 
 <article class="news">
-    <p class="meta"><span class="kind">@KindName</span> @Show.Day(News.Date)の夜</p>
+    <p class="meta"><span class="kind">@KindName</span> @Show.Day(News.Date)の夜@(News.OriginalTitle is null ? "" : "・AIの文章")</p>
     <h3>@News.Title</h3>
     <p>@News.Body</p>
 

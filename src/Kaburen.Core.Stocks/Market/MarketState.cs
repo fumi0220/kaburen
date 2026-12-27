@@ -84,6 +84,9 @@ public sealed class NewsItem
     public string Title { get; set; } = "";
     public string Body { get; set; } = "";
 
+    /// <summary>AIが書き直したニュースの、元の見出し。書き直していなければ null。</summary>
+    public string? OriginalTitle { get; set; }
+
     /// <summary>答え合わせで見せる「読み方」。</summary>
     public string Guide { get; set; } = "";
 

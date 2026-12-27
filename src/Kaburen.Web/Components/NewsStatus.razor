@@ -1,0 +1,18 @@
+@* AIがニュースを書いている間などの案内 *@
+@implements IDisposable
+@inject NewsWriter Writer
+
+<div role="status">
+    @if (Writer.Status is { } status)
+    {
+        <p class="note">@status</p>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Writer.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Writer.Changed -= OnChanged;
+}

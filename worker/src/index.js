@@ -7,7 +7,7 @@ import { handle } from "./coach.js";
 export default {
     fetch: (request, env) => handle(request, env, {
         fetch: (url, init) => fetch(url, init),
-        countUp: (day, limit) => env.COUNTER.get(env.COUNTER.idFromName("total")).countUp(day, limit),
+        countUp: (day, limit, name) => env.COUNTER.get(env.COUNTER.idFromName(name)).countUp(day, limit),
     }),
 };
 

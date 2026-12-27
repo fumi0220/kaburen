@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject AppState State
 @inject NavigationManager Navigation
+@inject NewsWriter NewsWriter
 
 @if (!State.IsLoaded)
 {
@@ -64,6 +65,8 @@ else
         {
             await State.LoadAsync();
         }
+
+        await NewsWriter.StartAsync();
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);

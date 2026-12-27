@@ -24,6 +24,10 @@ public sealed class AiCoach(HttpClient http, BrowserService browser, IConfigurat
 
     public bool HasServer => _url.Length > 0;
     public bool IsOn => HasServer && _settings is { IsOn: true, Code.Length: > 0 };
+
+    /// <summary>ニュースの文章をAIに書かせるか。</summary>
+    public bool IsNewsOn => IsOn && _settings!.IsNewsOn;
+
     public bool HasCode => _settings is { Code.Length: > 0 };
 
     public async Task LoadAsync()
@@ -45,9 +49,9 @@ public sealed class AiCoach(HttpClient http, BrowserService browser, IConfigurat
     }
 
     /// <summary>設定を保存する。code が null なら、合言葉は変えない。保存できたら true。</summary>
-    public async Task<bool> SaveAsync(bool isOn, string? code = null)
+    public async Task<bool> SaveAsync(bool isOn, string? code = null, bool? isNewsOn = null)
     {
-        _settings = new() { IsOn = isOn, Code = code?.Trim() ?? _settings?.Code ?? "" };
+        _settings = new() { IsOn = isOn, Code = code?.Trim() ?? _settings?.Code ?? "", IsNewsOn = isNewsOn ?? _settings?.IsNewsOn ?? false };
         try
         {
             await browser.SetAsync(Key, JsonSerializer.Serialize(_settings, AiJsonContext.Default.AiCoachSettings));
@@ -107,6 +111,7 @@ public sealed record AiAnswer(string? Comment, int Remaining, string? Error);
 public sealed class AiCoachSettings
 {
     public bool IsOn { get; set; }
+    public bool IsNewsOn { get; set; }
     public string Code { get; set; } = "";
 }
 

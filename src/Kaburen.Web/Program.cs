@@ -26,5 +26,6 @@ builder.Services.AddScoped<AppState>();
 builder.Services.AddScoped(_ => new HttpClient());
 builder.Services.AddScoped<AiCoach>();
 builder.Services.AddScoped<ReplayService>();
+builder.Services.AddScoped<NewsWriter>();
 
 await builder.Build().RunAsync();

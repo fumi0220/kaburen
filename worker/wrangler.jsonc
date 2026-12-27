@@ -11,7 +11,9 @@
     "ALLOWED_ORIGINS": "https://fumi0220.github.io,http://localhost:5147",
     // 使うモデル。1つ目が混んでいるときや上限のときは、次を使う
     "GEMINI_MODELS": "gemini-3.8-flash,gemini-3.5-flash-lite",
-    // 全体で1日に使える回数（日本時間の0時に戻る）
+    "NEWS_MODELS": "gemini-3.5-flash-lite",
+    // ニュースとコーチの、全体で1日に使える回数（日本時間の0時に戻る）
+    "NEWS_DAILY_LIMIT": "100",
     "DAILY_LIMIT": "30"
   },
   // 秘密の値（GEMINI_API_KEY、JQUANTS_API_KEY、ACCESS_CODE）はここに書かず、Cloudflare の画面で「Secret」として登録する
