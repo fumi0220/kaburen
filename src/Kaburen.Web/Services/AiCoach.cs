@@ -64,18 +64,8 @@ public sealed class AiCoach(HttpClient http, BrowserService browser, IConfigurat
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, _url.TrimEnd('/') + "/api/coach")
-            {
-                Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(new() { Text = text }, AiJsonContext.Default.AiRequest))
-                {
-                    Headers = { ContentType = new MediaTypeHeaderValue("application/json") },
-                },
-            };
-            request.Headers.TryAddWithoutValidation(CodeHeader, _settings?.Code);
-
-            using var timeout = new CancellationTokenSource(Timeout);
-            using var response = await http.SendAsync(request, timeout.Token);
-            var answer = JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(timeout.Token), AiJsonContext.Default.AiResponse);
+            var body = JsonSerializer.SerializeToUtf8Bytes(new() { Text = text }, AiJsonContext.Default.AiRequest);
+            var answer = JsonSerializer.Deserialize(await SendAsync(HttpMethod.Post, "/api/coach", body), AiJsonContext.Default.AiResponse);
             return answer is { Ok: true, Comment.Length: > 0 }
                 ? new(answer.Comment, answer.Remaining, null)
                 : Failed(answer?.Error);
@@ -84,6 +74,21 @@ public sealed class AiCoach(HttpClient http, BrowserService browser, IConfigurat
         {
             return Failed(null);
         }
+    }
+
+    /// <summary>合言葉を付けて中継サーバーを呼び出し、返ってきた文字（JSON）を返す。つながらなければ例外になる。</summary>
+    public async Task<string> SendAsync(HttpMethod method, string path, byte[]? json = null)
+    {
+        using var request = new HttpRequestMessage(method, _url.TrimEnd('/') + path);
+        if (json is not null)
+        {
+            request.Content = new ByteArrayContent(json) { Headers = { ContentType = new MediaTypeHeaderValue("application/json") } };
+        }
+
+        request.Headers.TryAddWithoutValidation(CodeHeader, _settings?.Code);
+        using var timeout = new CancellationTokenSource(Timeout);
+        using var response = await http.SendAsync(request, timeout.Token);
+        return await response.Content.ReadAsStringAsync(timeout.Token);
     }
 
     private static AiAnswer Failed(string? error) => new(null, 0, error switch

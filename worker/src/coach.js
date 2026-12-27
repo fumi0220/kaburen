@@ -1,3 +1,5 @@
+import { getPrices } from "./prices.js";
+
 const MAX_BODY_BYTES = 16_000;
 const MAX_TEXT_LENGTH = 4_000;
 const MAX_COMMENT_LENGTH = 1_000;
@@ -21,7 +23,7 @@ export async function handle(request, env, deps) {
 
     const cors = {
         "Access-Control-Allow-Origin": origin,
-        "Access-Control-Allow-Methods": "POST",
+        "Access-Control-Allow-Methods": "GET, POST",
         "Access-Control-Allow-Headers": "content-type, x-access-code",
         "Access-Control-Max-Age": "86400",
         "Vary": "Origin",
@@ -31,16 +33,24 @@ export async function handle(request, env, deps) {
     }
 
     const fail = (status, error) => reply(status, { ok: false, error }, cors);
-    if (new URL(request.url).pathname !== "/api/coach" || request.method !== "POST") {
+    const url = new URL(request.url);
+    const route = `${request.method} ${url.pathname}`;
+    if (route !== "POST /api/coach" && route !== "GET /api/prices") {
         return fail(404, "not_found");
     }
 
-    if (!env.GEMINI_API_KEY || (env.ACCESS_CODE ?? "").length < MIN_CODE_LENGTH) {
+    const apiKey = url.pathname === "/api/coach" ? env.GEMINI_API_KEY : env.JQUANTS_API_KEY;
+    if (!apiKey || (env.ACCESS_CODE ?? "").length < MIN_CODE_LENGTH) {
         return fail(503, "not_configured");
     }
 
     if (!await isSame(request.headers.get("X-Access-Code") ?? "", env.ACCESS_CODE)) {
         return fail(401, "wrong_code");
+    }
+
+    if (url.pathname === "/api/prices") {
+        const result = await getPrices(url.searchParams.get("code") ?? "", apiKey, deps.fetch);
+        return result.error ? fail(result.status, result.error) : reply(200, { ok: true, ...result }, cors);
     }
 
     const text = await readText(request);
@@ -55,7 +65,7 @@ export async function handle(request, env, deps) {
 
     let error = "upstream_error";
     for (const model of env.GEMINI_MODELS.split(",")) {
-        const result = await ask(model, text, env.GEMINI_API_KEY, deps.fetch);
+        const result = await ask(model, text, apiKey, deps.fetch);
         if (result.comment) {
             return reply(200, { ok: true, comment: result.comment, remaining }, cors);
         }

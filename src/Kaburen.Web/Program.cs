@@ -25,5 +25,6 @@ builder.Services.AddScoped(services => new SaveDataService(
 builder.Services.AddScoped<AppState>();
 builder.Services.AddScoped(_ => new HttpClient());
 builder.Services.AddScoped<AiCoach>();
+builder.Services.AddScoped<ReplayService>();
 
 await builder.Build().RunAsync();

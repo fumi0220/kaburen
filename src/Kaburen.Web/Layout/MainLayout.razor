@@ -18,7 +18,7 @@ else if (State.IsSaveTooNew)
 else
 {
     <div class="shell">
-        <MenuBar />
+        <MenuBar ShowsDay="!IsReplayPage" />
         @if (!State.NeedsInitialFunds)
         {
             <NavMenu />
@@ -43,15 +43,19 @@ else
             {
                 @Body
             }
-            <footer><Disclaimer /></footer>
+            <footer><Disclaimer IsRealData="IsReplayPage" /></footer>
         </main>
     </div>
 }
 
 @code {
     // 初期資金を決める前でも、設定画面だけは開けるようにする（保存データの読み込みに使うため）
-    private bool IsSettingsPage =>
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/') == "settings";
+    private bool IsSettingsPage => Path == "settings";
+
+    // 実際の株価の画面。架空市場の日付と説明を出さない
+    private bool IsReplayPage => !State.NeedsInitialFunds && Path == "stocks/replay";
+
+    private string Path => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
 
     protected override async Task OnInitializedAsync()
     {

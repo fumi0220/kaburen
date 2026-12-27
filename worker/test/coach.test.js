@@ -4,7 +4,7 @@ import { handle } from "../src/coach.js";
 
 const ORIGIN = "https://fumi0220.github.io";
 const CODE = "test-code-0123456789";
-const env = { ALLOWED_ORIGINS: ORIGIN, GEMINI_MODELS: "main,sub", DAILY_LIMIT: "30", GEMINI_API_KEY: "dummy", ACCESS_CODE: CODE };
+const env = { ALLOWED_ORIGINS: ORIGIN, GEMINI_MODELS: "main,sub", DAILY_LIMIT: "30", GEMINI_API_KEY: "dummy", JQUANTS_API_KEY: "jq", ACCESS_CODE: CODE };
 
 const answer = (text, finishReason = "STOP") => () => Response.json({ candidates: [{ finishReason, content: { parts: [{ text }] } }] });
 const status = (code) => () => new Response("", { status: code });
@@ -82,4 +82,46 @@ test("事前の確認（OPTIONS）と、ほかのURLへの対応", async () => {
     assert.equal((await call({ method: "OPTIONS" })).status, 204);
     assert.equal((await call({ method: "GET" })).status, 404);
     assert.equal((await call({ path: "/" })).status, 404);
+});
+
+const bar = (Date, price, volume = 12_300) => ({ Date, Code: "12340", O: 1, H: 1, L: 1, C: 1, AdjO: price, AdjH: price + 5.4, AdjL: price - 5, AdjC: price + 0.6, AdjVo: volume });
+const prices = (gemini, options = {}) => call({ method: "GET", path: "/api/prices?code=1234", gemini, ...options });
+const name = () => Response.json({ data: [{ CoName: "テスト社" }] });
+
+test("株価を、調整済みの値で日付の順に返す", async () => {
+    const r = await prices([() => Response.json({ data: [bar("2026-01-06", 101), { ...bar("2026-01-07", 1), AdjO: null }, bar("2026-01-05", 100)] }), name]);
+    assert.deepEqual(r.body, {
+        ok: true, name: "テスト社", days: ["2026-01-05", "2026-01-06"],
+        open: [100, 101], high: [105, 106], low: [95, 96], close: [101, 102], volume: [123, 123],
+    });
+    assert.equal(r.sent[0].url, "https://api.jquants.com/v2/equities/bars/daily?code=1234");
+    assert.equal(r.sent[0].init.headers["x-api-key"], "jq");
+    assert.equal(r.counted, 0);
+});
+
+test("続きがあれば、続きも取る", async () => {
+    const r = await prices([() => Response.json({ data: [bar("2026-01-05", 100)], pagination_key: "a b" }), () => Response.json({ data: [bar("2026-01-06", 101)] }), name]);
+    assert.equal(r.body.days.length, 2);
+    assert.ok(r.sent[1].url.endsWith("&pagination_key=a+b"));
+});
+
+test("会社名が取れなくても、株価は返す", async () => {
+    assert.equal((await prices([() => Response.json({ data: [bar("2026-01-05", 100)] }), status(429)])).body.name, "");
+});
+
+test("株価が取れないときは、理由を返す", async () => {
+    assert.equal((await prices([status(429)])).body.error, "too_many_requests");
+    assert.equal((await prices([status(403)])).body.error, "bad_api_key");
+    assert.equal((await prices([status(500)])).body.error, "upstream_error");
+    assert.equal((await prices([() => { throw new Error("通信エラー"); }])).body.error, "upstream_error");
+    assert.equal((await prices([() => Response.json({ data: [] })])).body.error, "no_data");
+});
+
+test("株価も、合言葉とキーがなければ使えず、おかしな番号は断る", async () => {
+    assert.equal((await prices([], { headers: { "X-Access-Code": "wrong" } })).body.error, "wrong_code");
+    assert.equal((await prices([], { settings: { JQUANTS_API_KEY: undefined } })).body.error, "not_configured");
+    for (const code of ["", "12", "12345", "abcd", "1234%26date=1"]) {
+        const r = await prices([], { path: `/api/prices?code=${code}` });
+        assert.deepEqual([r.body.error, r.sent.length], ["bad_request", 0]);
+    }
 });

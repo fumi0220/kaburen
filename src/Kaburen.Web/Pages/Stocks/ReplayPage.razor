@@ -1,0 +1,219 @@
+@page "/stocks/replay"
+@inject ReplayService Replay
+@inject AiCoach Server
+
+<PageTitle>実際の株価で練習 | かぶレン</PageTitle>
+<div class="stack">
+    <a class="back" href="stocks/market">マーケットに戻る</a>
+    @if (!_isReady)
+    {
+        <p>読み込んでいます</p>
+    }
+    else if (Replay.Game is { } game)
+    {
+        var name = game.IsBlind && !game.IsFinished ? "かくされた会社" : $"{game.Prices.Name}（{game.Prices.Code}）";
+        var (market, stock) = game.Visible();
+        <section class="row">
+            <h1>@name</h1>
+            <span class="num"><b>@Show.Price(game.Last)</b> <span class="@Show.Color(stock.Change)">@Show.Percent(stock.Change)</span></span>
+        </section>
+
+        @if (game.IsFinished)
+        {
+            <section class="panel" role="status">
+                <h2>練習が終わりました</h2>
+                <dl class="pairs">
+                    <dt>期間</dt><dd>@Period(game)</dd>
+                    <dt>あなたの成績</dt><dd class="num @Show.Color(game.Rate)">@Show.Percent(game.Rate)（@Show.Difference(game.Assets - ReplayGame.Funds)）</dd>
+                    <dt>この間の株価の変化</dt><dd class="num @Show.Color(game.HoldRate)">@Show.Percent(game.HoldRate)</dd>
+                </dl>
+                <p>@Result(game)</p>
+            </section>
+        }
+
+        <section class="panel">
+            <PriceChart Market="market" Stock="stock" Days="80" AveragePrice="game.AveragePrice" Trades="game.Trades" HidesDates="game.IsBlind && !game.IsFinished" HidesNews="true" />
+        </section>
+
+        <section class="panel">
+            <h2>あなたの資産</h2>
+            <dl class="pairs">
+                <dt>資産の合計</dt><dd class="num">@Show.Price(game.Assets)（<span class="@Show.Color(game.Rate)">@Show.Percent(game.Rate)</span>）</dd>
+                <dt>現金</dt><dd class="num">@Show.Price(game.Cash)</dd>
+                <dt>持っている株</dt><dd class="num">@(game.AveragePrice is { } average ? $"{game.Shares:#,0}株（平均{Show.Price(average)}）" : "なし")</dd>
+            </dl>
+        </section>
+
+        @if (!game.IsFinished)
+        {
+            <section class="panel">
+                <h2>明日の注文（あと@(game.DaysLeft)日）</h2>
+                @if (game.Order is { } order)
+                {
+                    <p>明日の始値で、@(order.Shares.ToString("#,0"))株を<b>@(order.Side == OrderSide.Buy ? "買います" : "売ります")</b>。</p>
+                    <div><button type="button" class="btn" @onclick="CancelAsync">注文をやめる</button></div>
+                }
+                else
+                {
+                    <label for="replay-shares">株数</label>
+                    <Stepper Id="replay-shares" Label="株数" Unit="株" @bind-Value="_shares" Step="(v, d) => v + d * 100" />
+                    <div class="btn-row">
+                        <button type="button" class="btn" @onclick="() => PlaceAsync(OrderSide.Buy)">買う</button>
+                        <button type="button" class="btn" disabled="@(game.Shares == 0)" @onclick="() => PlaceAsync(OrderSide.Sell)">売る</button>
+                        @if (game.Shares > 0)
+                        {
+                            <button type="button" class="btn" @onclick="() => _shares = game.Shares">全部の株数を入れる</button>
+                        }
+                    </div>
+                }
+                @if (_error is not null)
+                {
+                    <p class="error" role="alert">@_error</p>
+                }
+                <button type="button" class="btn btn-primary" @onclick="AdvanceAsync">1日進む</button>
+                <p class="note">注文は明日の始値で成立します。始値が上がって現金が足りないときは、買える分だけ買います。税金・手数料・配当は計算しません。</p>
+            </section>
+        }
+
+        @if (game.Trades.Count > 0)
+        {
+            <section class="panel">
+                <h2>売買の記録</h2>
+                <ul class="trades">
+                    @foreach (var t in game.Trades.AsEnumerable().Reverse())
+                    {
+                        <li>
+                            <span>@(game.IsBlind && !game.IsFinished ? $"{game.Prices.Days.IndexOf(t.Date) + 1}日目" : Show.Day(t.Date)) @(t.Side == OrderSide.Buy ? "買" : "売")</span>
+                            <span class="num">@(t.Shares.ToString("#,0"))株 @Show.Price(t.Price)</span>
+                            <span class="num @(t.Side == OrderSide.Sell ? Show.Color(t.Profit) : "")">@(t.Side == OrderSide.Sell ? Show.Difference(t.Profit) : "")</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <section class="panel">
+            <h2>データを消す</h2>
+            <p class="note">株価と練習の記録を、この端末から消します。別の会社で始めるときや、J-Quantsを解約したとき（無料プランは1年で自動解約）に使います。</p>
+            @if (_isDeleting)
+            {
+                <div class="btn-row">
+                    <button type="button" class="btn btn-danger" @onclick="DeleteAsync">消す</button>
+                    <button type="button" class="btn" @onclick="() => _isDeleting = false">やめる</button>
+                </div>
+            }
+            else
+            {
+                <div><button type="button" class="btn" @onclick="() => _isDeleting = true">データを消して新しく始める</button></div>
+            }
+            @if (Replay.HasSaveError)
+            {
+                <p class="error">この端末に保存できませんでした。画面を閉じると、続きから始められません。</p>
+            }
+        </section>
+    }
+    else
+    {
+        <h1>実際の株価で練習</h1>
+        <p>過去の実際の株価を、先を隠したまま1日ずつ進めて売買します。資金は100万円、期間は60営業日です。</p>
+        @if (!Server.HasServer)
+        {
+            <p class="panel">準備中です。</p>
+        }
+        else if (!Server.HasCode)
+        {
+            <p class="panel">この機能は、合言葉を登録した本人だけが使えます。<a href="settings">設定</a>の「AIコーチ」の欄で登録してください。</p>
+        }
+        else
+        {
+            <section class="panel">
+                <h2>おまかせで始める</h2>
+                <p>会社名と日付を隠して始めます。値動きだけで考える練習になります。終わると、どの会社だったかが分かります。</p>
+                <div><button type="button" class="btn btn-primary" disabled="@_isStarting" @onclick="() => StartAsync(Codes[Random.Shared.Next(Codes.Length)], true)">@(_isStarting ? "株価を受け取っています…" : "おまかせで始める")</button></div>
+            </section>
+            <section class="panel">
+                <h2>会社を選んで始める</h2>
+                <label for="replay-code">証券コード（4文字。例：1301）</label>
+                <input id="replay-code" class="text-input" autocomplete="off" maxlength="4" @bind="_code" @bind:event="oninput" />
+                <div><button type="button" class="btn" disabled="@(_isStarting || _code.Trim().Length != 4)" @onclick="() => StartAsync(_code, false)">この会社で始める</button></div>
+            </section>
+            @if (_error is not null)
+            {
+                <p class="error" role="alert">@_error</p>
+            }
+            <p class="note">株価は約3カ月以上前のものです。続けて始められるのは、1分に2回くらいまでです。</p>
+        }
+    }
+</div>
+
+@code {
+    // おまかせで使う会社の証券コード。業種が偏らないように選んだ、よく知られた会社
+    private static readonly string[] Codes =
+        ["7203", "6758", "9432", "8306", "9984", "7974", "4502", "8058", "6501", "9020", "2914", "4063", "6902", "7267", "8766", "9433", "4901", "6367", "8031", "2802"];
+
+    private bool _isReady, _isStarting, _isDeleting;
+    private int _shares = 100;
+    private string _code = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Replay.LoadAsync();
+        _isReady = true;
+    }
+
+    private async Task StartAsync(string code, bool isBlind)
+    {
+        (_isStarting, _error) = (true, null);
+        code = code.Trim().Normalize(System.Text.NormalizationForm.FormKC).ToUpperInvariant();
+        _error = await Replay.StartAsync(code, isBlind);
+        (_isStarting, _shares) = (false, 100);
+    }
+
+    private async Task PlaceAsync(OrderSide side)
+    {
+        _error = Replay.Game!.Check(side, _shares);
+        if (_error is null)
+        {
+            Replay.Game.Place(side, _shares);
+            await Replay.SaveAsync();
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        Replay.Game!.Order = null;
+        await Replay.SaveAsync();
+    }
+
+    private async Task AdvanceAsync()
+    {
+        _error = null;
+        Replay.Game!.Advance();
+        await Replay.SaveAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Replay.DeleteAsync();
+        (_isDeleting, _error) = (false, null);
+    }
+
+    private static string Period(ReplayGame game)
+    {
+        var (from, to) = (game.Prices.Days[ReplayGame.LeadDays], game.Prices.Days[^1]);
+        return $"{from.Year}年{from.Month}月{from.Day}日〜{to.Year}年{to.Month}月{to.Day}日";
+    }
+
+    private static string Result(ReplayGame game)
+    {
+        if (game.Trades.Count == 0)
+        {
+            return "一度も売買しませんでした。迷ったときに見送るのも、判断の1つです。";
+        }
+
+        return game.Rate > game.HoldRate
+            ? "この会社の株を全額で持ち続けるより、良い成績でした。どの売買が効いたか、チャートの印で確かめてみましょう。"
+            : "この会社の株を全額で持ち続けたほうが、良い成績でした。早く売りすぎたか、買うのが遅れたかを、チャートの印で確かめてみましょう。";
+    }
+}

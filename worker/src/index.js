@@ -1,5 +1,5 @@
-// AIコーチの中継サーバー。
-// APIキーをブラウザに渡さずに、かぶレンから Gemini API（無料枠）を使うためのもの。
+// 中継サーバー。
+// APIキーをブラウザに渡さずに、かぶレンから Gemini API と J-Quants API（どちらも無料枠）を使うためのもの。
 // 受け取った文章と答えは、ここには保存も記録もしない。
 import { DurableObject } from "cloudflare:workers";
 import { handle } from "./coach.js";

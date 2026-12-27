@@ -3,7 +3,7 @@
 
 <div class="chart">
     <p class="readout num" aria-live="off">
-        <b>@Show.Day(Market.Days[Current])</b>
+        <b>@(HidesDates ? $"{Current + 1}日目" : Show.Day(Market.Days[Current]))</b>
         <span>始 @Stock.Open[Current].ToString("#,0")</span>
         <span>高 @Stock.High[Current].ToString("#,0")</span>
         <span>安 @Stock.Low[Current].ToString("#,0")</span>
@@ -60,7 +60,7 @@
         </div>
     </div>
 
-    <p class="legend note"><span class="key5">5日平均</span><span class="key25">25日平均</span><span class="keymark">ニュースの反応日</span></p>
+    <p class="legend note"><span class="key5">5日平均</span><span class="key25">25日平均</span>@if (_marks.Count > 0 || !HidesNews) { <span class="keymark">ニュースの反応日</span> }</p>
 </div>
 
 @code {
@@ -75,6 +75,12 @@
 
     /// <summary>この会社の約定。</summary>
     [Parameter] public IEnumerable<Trade> Trades { get; set; } = [];
+
+    /// <summary>日付を隠して「何日目」と表示するか。</summary>
+    [Parameter] public bool HidesDates { get; set; }
+
+    /// <summary>ニュースのない市場で、ニュースの印の説明を出さない。</summary>
+    [Parameter] public bool HidesNews { get; set; }
 
     // 縦の位置は 0〜100。上の76までを株価、80から下を出来高に使う
     private const double PriceBottom = 76;
@@ -137,7 +143,7 @@
         _months = [];
         for (var i = _from + 1; i <= Last; i++)
         {
-            if (Market.Days[i].Month != Market.Days[i - 1].Month && X(i) > _width * 0.03 && X(i) < _width * 0.97)
+            if (!HidesDates && Market.Days[i].Month != Market.Days[i - 1].Month && X(i) > _width * 0.03 && X(i) < _width * 0.97)
             {
                 _months.Add((i, Market.Days[i].Month));
             }

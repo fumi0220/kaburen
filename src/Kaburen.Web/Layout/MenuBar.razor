@@ -19,7 +19,7 @@
         }
     </div>
 
-    @if (State.Stocks is { } game)
+    @if (ShowsDay && State.Stocks is { } game)
     {
         <div class="day">
             <span class="date">@Show.Day(game.Today)</span>
@@ -31,6 +31,9 @@
 </header>
 
 @code {
+    /// <summary>架空市場の日付と「次の日へ」を出すか。</summary>
+    [Parameter] public bool ShowsDay { get; set; } = true;
+
     protected override void OnInitialized() => State.Changed += OnChanged;
 
     private async Task SelectAsync(IProductModule product)
