@@ -118,11 +118,11 @@
         <p>過去の実際の株価を、先を隠したまま1日ずつ進めて売買します。資金は100万円、期間は60営業日です。</p>
         @if (!Server.HasServer)
         {
-            <p class="panel">準備中です。</p>
+            <div class="panel"><p>準備中です。</p></div>
         }
         else if (!Server.HasCode)
         {
-            <p class="panel">この機能は、合言葉を登録した本人だけが使えます。<a href="settings">設定</a>の「AIコーチ」の欄で登録してください。</p>
+            <div class="panel"><p>この機能は、合言葉を登録した本人だけが使えます。<a href="settings">設定</a>の「AIコーチ」の欄で登録してください。</p></div>
         }
         else
         {
