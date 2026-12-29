@@ -14,7 +14,14 @@ public sealed class ReplayService(AiCoach server, BrowserService browser)
     // 「kaburen.」で始まらない名前にして、書き出すファイルの対象から外す
     private const string Key = "kaburen-replay";
 
+    // おまかせで使う会社の一覧。これも書き出すファイルの対象から外す
+    private const string PicksKey = "kaburen-replay-picks";
+
+    // 一覧の続きを取る回数の上限（無料プランは1分に5回までのため）
+    private const int MaxListPages = 3;
+
     private bool _isLoaded;
+    private ReplayPicks? _picks;
 
     public ReplayGame? Game { get; private set; }
 
@@ -73,6 +80,77 @@ public sealed class ReplayService(AiCoach server, BrowserService browser)
         return null;
     }
 
+    /// <summary>
+    /// おまかせで使う会社の番号を選ぶ。一覧が無いか古ければ取り直す。
+    /// 取り直せなければ前の一覧を使い、それも無ければ決めておいた会社から選ぶ。
+    /// </summary>
+    public async Task<string> PickAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        _picks ??= await ReadPicksAsync();
+        if ((_picks is not { IsUsable: true } || _picks.IsOld(today)) && await FetchPicksAsync(today) is { IsUsable: true } fresh)
+        {
+            _picks = fresh;
+            try
+            {
+                await browser.SetAsync(PicksKey, JsonSerializer.Serialize(fresh, ReplayPicksJsonContext.Default.ReplayPicks));
+            }
+            catch (JSException)
+            {
+                // 保存できなくても、今回は選べる
+            }
+        }
+
+        return (_picks ?? new ReplayPicks()).Pick(Random.Shared.Next);
+    }
+
+    private async Task<ReplayPicks?> ReadPicksAsync()
+    {
+        try
+        {
+            return await browser.GetAsync(PicksKey) is { } json
+                ? JsonSerializer.Deserialize(json, ReplayPicksJsonContext.Default.ReplayPicks)
+                : null;
+        }
+        catch (Exception ex) when (ex is JsonException or JSException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>中継サーバーから上場銘柄一覧を受け取り、大型株だけを残す。取れなければ null。</summary>
+    private async Task<ReplayPicks?> FetchPicksAsync(DateOnly today)
+    {
+        var issues = new List<ListedIssue>();
+        var page = "";
+        try
+        {
+            for (var i = 0; i < MaxListPages; i++)
+            {
+                var path = "/api/companies" + (page.Length == 0 ? "" : "?page=" + Uri.EscapeDataString(page));
+                var answer = JsonSerializer.Deserialize(await server.SendAsync(HttpMethod.Get, path), ListedIssueJsonContext.Default.ListedIssuePage);
+                if (answer?.Data is null)
+                {
+                    // エラーの答え（中継サーバーが古いときも含む）
+                    return null;
+                }
+
+                issues.AddRange(answer.Data);
+                page = answer.PaginationKey ?? "";
+                if (page.Length == 0)
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            return null;
+        }
+
+        return ReplayPicks.From(issues, today);
+    }
+
     public async Task SaveAsync()
     {
         try
@@ -86,11 +164,12 @@ public sealed class ReplayService(AiCoach server, BrowserService browser)
         }
     }
 
-    /// <summary>保存した株価と練習の記録を、この端末から消す。</summary>
+    /// <summary>保存した株価と練習の記録、おまかせの会社の一覧を、この端末から消す。</summary>
     public async Task DeleteAsync()
     {
         await browser.RemoveAsync(Key);
-        Game = null;
+        await browser.RemoveAsync(PicksKey);
+        (Game, _picks) = (null, null);
     }
 
     private static string Reason(string? error) => error switch

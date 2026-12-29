@@ -61,3 +61,39 @@ async function get(url, key, fetcher) {
         return { failure: { status: 502, error: "upstream_error" } };
     }
 }
+
+/**
+ * J-Quants API の上場銘柄一覧を、そのまま本人のブラウザに渡す（おまかせで選ぶ会社に使う）。
+ * 一覧は大きいため、ここでは読み解かずに流すだけにする（無料プランの CPU 時間の上限が 10 ミリ秒のため）。
+ * 絞り込みと保存は、本人のブラウザで行う。
+ */
+export async function getCompanyList(page, key, fetcher) {
+    if (page.length > 1_000 || !/^[\w\-+/=.]*$/.test(page)) {
+        return { status: 400, error: "bad_request" };
+    }
+
+    const first = await open(`${BASE}/master?${new URLSearchParams(page ? { pagination_key: page } : {})}`, key, fetcher);
+    if (first.response || page || first.status !== 400) {
+        return first;
+    }
+
+    // 日付を指定しないと断られるプランのときは、無料プランで取れる範囲（12週間より前）の日付で取り直す
+    const date = new Date(Date.now() - 13 * 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    return open(`${BASE}/master?${new URLSearchParams({ date })}`, key, fetcher);
+}
+
+async function open(url, key, fetcher) {
+    try {
+        const response = await fetcher(url, { headers: { "x-api-key": key }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        if (response.ok) {
+            return { response };
+        }
+
+        console.warn(`J-Quants: ${response.status}`);
+        return response.status === 429 ? { status: 429, error: "too_many_requests" }
+            : response.status === 403 ? { status: 502, error: "bad_api_key" }
+            : { status: response.status === 400 ? 400 : 502, error: response.status === 400 ? "bad_request" : "upstream_error" };
+    } catch {
+        return { status: 502, error: "upstream_error" };
+    }
+}

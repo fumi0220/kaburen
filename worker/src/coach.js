@@ -1,4 +1,4 @@
-import { getPrices } from "./prices.js";
+import { getCompanyList, getPrices } from "./prices.js";
 
 const MAX_BODY_BYTES = 16_000;
 const MAX_TEXT_LENGTH = 4_000;
@@ -57,11 +57,12 @@ export async function handle(request, env, deps) {
     const fail = (status, error) => reply(status, { ok: false, error }, cors);
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
-    if (!["POST /api/coach", "POST /api/news", "GET /api/prices"].includes(route)) {
+    if (!["POST /api/coach", "POST /api/news", "GET /api/prices", "GET /api/companies"].includes(route)) {
         return fail(404, "not_found");
     }
 
-    const apiKey = url.pathname === "/api/prices" ? env.JQUANTS_API_KEY : env.GEMINI_API_KEY;
+    // GET は J-Quants（株価と銘柄一覧）、POST は Gemini
+    const apiKey = request.method === "GET" ? env.JQUANTS_API_KEY : env.GEMINI_API_KEY;
     if (!apiKey || (env.ACCESS_CODE ?? "").length < MIN_CODE_LENGTH) {
         return fail(503, "not_configured");
     }
@@ -73,6 +74,12 @@ export async function handle(request, env, deps) {
     if (url.pathname === "/api/prices") {
         const result = await getPrices(url.searchParams.get("code") ?? "", apiKey, deps.fetch);
         return result.error ? fail(result.status, result.error) : reply(200, { ok: true, ...result }, cors);
+    }
+
+    if (url.pathname === "/api/companies") {
+        const result = await getCompanyList(url.searchParams.get("page") ?? "", apiKey, deps.fetch);
+        return result.error ? fail(result.status, result.error)
+            : new Response(result.response.body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors } });
     }
 
     const text = await readText(request);

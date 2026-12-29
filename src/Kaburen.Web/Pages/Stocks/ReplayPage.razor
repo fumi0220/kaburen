@@ -94,7 +94,7 @@
 
         <section class="panel">
             <h2>データを消す</h2>
-            <p class="note">株価と練習の記録を、この端末から消します。別の会社で始めるときや、J-Quantsを解約したとき（無料プランは1年で自動解約）に使います。</p>
+            <p class="note">株価と練習の記録、おまかせの会社の一覧を、この端末から消します。別の会社で始めるときや、J-Quantsを解約したとき（無料プランは1年で自動解約）に使います。</p>
             @if (_isDeleting)
             {
                 <div class="btn-row">
@@ -129,7 +129,8 @@
             <section class="panel">
                 <h2>おまかせで始める</h2>
                 <p>会社名と日付を隠して始めます。値動きだけで考える練習になります。終わると、どの会社だったかが分かります。</p>
-                <div><button type="button" class="btn btn-primary" disabled="@_isStarting" @onclick="() => StartAsync(Codes[Random.Shared.Next(Codes.Length)], true)">@(_isStarting ? "株価を受け取っています…" : "おまかせで始める")</button></div>
+                <p class="note">会社は、TOPIXの大型株（約100社）から、業種が偏らないように選びます。一覧はJ-Quantsから受け取り、この端末にだけ保存します（30日ごとに取り直します）。</p>
+                <div><button type="button" class="btn btn-primary" disabled="@_isStarting" @onclick="StartPickedAsync">@(_isStarting ? "株価を受け取っています…" : "おまかせで始める")</button></div>
             </section>
             <section class="panel">
                 <h2>会社を選んで始める</h2>
@@ -147,10 +148,6 @@
 </div>
 
 @code {
-    // おまかせで使う会社の証券コード。業種が偏らないように選んだ、よく知られた会社
-    private static readonly string[] Codes =
-        ["7203", "6758", "9432", "8306", "9984", "7974", "4502", "8058", "6501", "9020", "2914", "4063", "6902", "7267", "8766", "9433", "4901", "6367", "8031", "2802"];
-
     private bool _isReady, _isStarting, _isDeleting;
     private int _shares = 100;
     private string _code = "";
@@ -168,6 +165,13 @@
         code = code.Trim().Normalize(System.Text.NormalizationForm.FormKC).ToUpperInvariant();
         _error = await Replay.StartAsync(code, isBlind);
         (_isStarting, _shares) = (false, 100);
+    }
+
+    // おまかせで始める。一覧を受け取るときは、少し時間がかかる
+    private async Task StartPickedAsync()
+    {
+        (_isStarting, _error) = (true, null);
+        await StartAsync(await Replay.PickAsync(), true);
     }
 
     private async Task PlaceAsync(OrderSide side)

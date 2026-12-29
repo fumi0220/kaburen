@@ -143,3 +143,32 @@ test("ニュースの形がおかしければ、エラーを返す", async () =>
         assert.equal((await news(answer(text))).body.error, "upstream_error");
     }
 });
+
+const companies = (gemini, options = {}) => call({ method: "GET", path: "/api/companies", gemini, ...options });
+
+test("銘柄一覧は、J-Quants の答えをそのまま渡す", async () => {
+    const r = await companies([() => Response.json({ data: [{ Code: "72030", CoName: "テスト", ScaleCat: "TOPIX Core30" }] })]);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.data[0].Code, "72030");
+    assert.equal(r.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+    assert.equal(r.sent[0].init.headers["x-api-key"], "jq");
+    assert.ok(r.sent[0].url.endsWith("/equities/master?"));
+    assert.equal(r.counted, 0);
+});
+
+test("銘柄一覧の続きを取り、日付が要るプランなら日付を付けて取り直す", async () => {
+    const next = await companies([() => Response.json({ data: [] })], { path: "/api/companies?page=abc%2B1" });
+    assert.ok(next.sent[0].url.includes("pagination_key=abc%2B1"));
+
+    const retry = await companies([status(400), () => Response.json({ data: [] })]);
+    assert.equal(retry.status, 200);
+    assert.match(retry.sent[1].url, /date=\d{4}-\d{2}-\d{2}$/);
+});
+
+test("銘柄一覧が取れないときは、理由を返す", async () => {
+    assert.equal((await companies([status(429)])).body.error, "too_many_requests");
+    assert.equal((await companies([status(403)])).body.error, "bad_api_key");
+    assert.equal((await companies([status(500)])).body.error, "upstream_error");
+    assert.equal((await companies([], { path: "/api/companies?page=a%20b" })).body.error, "bad_request");
+    assert.equal((await companies([], { headers: { "X-Access-Code": "wrong" } })).body.error, "wrong_code");
+});
